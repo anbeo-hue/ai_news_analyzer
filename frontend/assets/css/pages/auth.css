@@ -1,0 +1,70 @@
+/* Đăng nhập, Đăng ký, Quên mật khẩu (AuthView) */
+
+.auth {
+  max-width: 468px;
+  margin: var(--s3) auto 0;
+}
+.auth .box {
+  margin: 0;
+  padding: var(--s7) 40px var(--s7);
+  border-top: 3px solid var(--acc);
+  box-shadow: var(--sh-2);
+}
+.auth .t {
+  font-size: 40px;
+  line-height: 1.1;
+}
+.auth .t + .mut,
+.auth .t + .stp {
+  margin-top: var(--s2);
+}
+.auth .tabs.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: var(--s5) 0 var(--s1);
+  border: 1px solid var(--acc);
+}
+.auth .tabs.seg button {
+  border-right: 1px solid var(--acc);
+}
+.auth .tabs.seg button:last-child {
+  border-right: 0;
+}
+.auth label:first-child {
+  margin-top: var(--s5);
+}
+.auth .opts {
+  margin-top: var(--s2);
+}
+.auth .opts .chk {
+  margin: 0;
+}
+.auth .act {
+  margin-top: var(--s5);
+}
+.auth .note {
+  margin-top: var(--s4);
+}
+.auth .alt {
+  text-align: center;
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--hair);
+}
+.auth .or {
+  margin: var(--s5) 0 var(--s4);
+}
+.auth .stp {
+  margin: var(--s4) 0 var(--s4);
+}
+.auth .ok {
+  text-align: center;
+  padding: var(--s4) 0 0;
+}
+.auth .ok h2 {
+  font: 500 26px/1.2 var(--f-display);
+  margin: var(--s2) 0 6px;
+}
+.auth .ok .act {
+  display: inline-flex;
+}

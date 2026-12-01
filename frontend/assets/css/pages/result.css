@@ -1,0 +1,199 @@
+/* Trang kết quả phân tích (ResultView) */
+
+.art {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: var(--s8);
+  align-items: start;
+}
+.kick {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  font: 700 12.5px/1 var(--f-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--caramel);
+}
+.kick::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--ink);
+}
+.art-main .t {
+  font-size: var(--fs-h1);
+  line-height: 1.08;
+  letter-spacing: -0.8px;
+  margin: var(--s4) 0 var(--s4);
+}
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s5);
+  padding: 6px 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--hair);
+  font: 700 13px/2 var(--f-text);
+  color: var(--mut);
+}
+.byline .lv {
+  margin-left: auto;
+}
+.facts {
+  margin: var(--s5) 0 0;
+  display: grid;
+  gap: var(--s2);
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.facts dt {
+  font: 400 14px/1.3 var(--f-ui);
+  color: var(--mut);
+}
+.facts dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+.tag.strong {
+  border-color: var(--acc);
+  color: var(--acc);
+  font-weight: 600;
+}
+.art-sec {
+  margin-top: var(--s7);
+}
+.art-sec > h2,
+.art-side > h2,
+.rp > h2 {
+  font: 700 12.5px/1.2 var(--f-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--ink);
+  margin-bottom: var(--s4);
+}
+.summary {
+  font: 400 20px/1.6 var(--f-text);
+  color: var(--ink);
+}
+.summary::first-letter {
+  float: left;
+  font: 600 64px/0.8 var(--f-display);
+  margin: 7px 5px 0 0;
+  color: var(--acc);
+}
+.sim-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--hair);
+  cursor: pointer;
+}
+.sim-row .x {
+  min-width: 0;
+}
+.sim-row h3 {
+  font: 500 20px/1.3 var(--f-display);
+  margin-bottom: 2px;
+}
+.sim-row:hover .card-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.rp {
+  margin-top: var(--s7);
+}
+.rp > h2 {
+  margin-bottom: 0;
+}
+.rp .btn {
+  margin-top: var(--s2);
+}
+.art-side {
+  position: sticky;
+  top: 88px;
+  border-left: 1px solid var(--ink);
+  padding-left: var(--s7);
+}
+.big {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: var(--s2);
+}
+.big b {
+  font: 500 96px/1 var(--f-display);
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.big small {
+  font: 500 18px/1 var(--f-ui);
+  color: var(--mut);
+}
+.verdict {
+  font: 700 15px/1.3 var(--f-ui);
+  margin: var(--s2) 0 var(--s5);
+}
+.crit-t {
+  font: 400 14.5px/1.3 var(--f-ui);
+}
+.crit-t th {
+  font: 400 14.5px/1.3 var(--f-ui);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+  white-space: nowrap;
+}
+.crit-t td {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.crit-t tr:last-child th,
+.crit-t tr:last-child td {
+  border-bottom: 1px solid var(--hair);
+}
+.crit-t tbody tr:hover {
+  background: none;
+}
+.crit-t td.b {
+  width: 46%;
+  padding: 0 12px;
+}
+.crit-t td.b .bar {
+  margin: 0;
+}
+.crit-t td.v {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  width: 56px;
+}
+.model {
+  font: 400 12.5px/1.4 var(--f-ui);
+  color: var(--mut);
+  margin-top: var(--s3);
+}
+.art-side .acts {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s6);
+}
+
+/* Nhãn chế độ giả lập trên trang kết quả */
+p.mk {
+  font-size: 12.5px;
+  color: var(--warn);
+  margin: var(--s2) 0 0;
+}

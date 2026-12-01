@@ -1,10 +1,47 @@
-(function(A){
-const {esc}=A.U,UI=A.Views.UI,L=()=>A.Views.AdminLayout;
-const stb=s=>UI.bd(s==="active"?"Hoạt động":"Đã tắt",s==="active"?"var(--ok)":"var(--mut)");
-A.Views.AdminSources={
-  render(list){
-    return L().head("Quản lý nguồn tin",list.length+" nguồn trong bảng sources")+`<div class="box" style="margin-top:18px"><h3 style="margin-bottom:6px">Thêm nguồn tin</h3><form id="f-src" data-form="src" novalidate class="row" style="align-items:flex-start"><div style="flex:2;min-width:140px"><input name="n" placeholder="Tên nguồn"><div class="er"></div></div><div style="flex:2;min-width:140px"><input name="u" placeholder="tenmien.vn"><div class="er"></div></div><div style="flex:1;min-width:120px"><input name="t" placeholder="Loại nguồn"><div class="er"></div></div><div style="flex:1;min-width:110px"><input name="s" type="number" min="0" max="100" placeholder="Độ tin cậy"><div class="er"></div></div><button class="btn">Thêm</button></form></div>
-<div class="box">${UI.tbl(["Nguồn","URL","Loại","Độ tin cậy","Trạng thái","Số bài",""],list.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.url)}</td><td>${esc(s.source_type)}</td><td>${UI.sc(s.reliability_score)}</td><td>${stb(s.status)}</td><td>${s.count}</td><td class="ac">${UI.bt("tgs",s.source_id,s.status==="active"?"Tắt":"Bật")}${UI.bt("ds",s.source_id,"Xóa","red")}</td></tr>`))}</div>`;
-  }
-};
+/* Quản lý nguồn tin (bảng sources) */
+(function (A) {
+  const { esc } = A.U;
+  const UI = A.Views.UI;
+  const L = () => A.Views.AdminLayout;
+
+  const status = (s) =>
+    UI.bd(s === "active" ? "Hoạt động" : "Đã tắt", s === "active" ? "var(--ok)" : "var(--mut)");
+
+  /* Ô nhập trong form thêm mới: nhãn nhỏ phía trên, dòng lỗi phía dưới */
+  const cell = (id, label, attrs) => `<div class="fc">
+      <label for="${id}">${label}</label>
+      <input id="${id}" ${attrs} autocomplete="off" aria-describedby="${id}-er">
+      <div class="er" id="${id}-er" aria-live="polite"></div>
+    </div>`;
+
+  A.Views.AdminSources = {
+    render(list) {
+      const form = `<section class="box add" aria-labelledby="add-src">
+  <h2 id="add-src">Thêm nguồn tin</h2>
+  <form id="f-src" data-form="src" novalidate class="add-row">
+    ${cell("s-n", "Tên nguồn", 'name="n" placeholder="Tên nguồn"')}
+    ${cell("s-u", "Tên miền", 'name="u" placeholder="tenmien.vn"')}
+    ${cell("s-t", "Loại nguồn", 'name="t" placeholder="Loại nguồn"')}
+    ${cell("s-s", "Độ tin cậy (0–100)", 'name="s" type="number" min="0" max="100" placeholder="Độ tin cậy"')}
+    <button class="btn">Thêm</button>
+  </form>
+</section>`;
+      const rows = list.map(
+        (s) => `<tr>
+          <td><b>${esc(s.name)}</b></td>
+          <td>${esc(s.url)}</td>
+          <td>${esc(s.source_type)}</td>
+          <td>${UI.sc(s.reliability_score)}</td>
+          <td>${status(s.status)}</td>
+          <td class="num">${s.count}</td>
+          <td class="ac">${UI.bt("tgs", s.source_id, s.status === "active" ? "Tắt" : "Bật", "ghost", (s.status === "active" ? "Tắt: " : "Bật: ") + s.name)}${UI.bt("ds", s.source_id, "Xóa", "red", "Xóa nguồn: " + s.name)}</td>
+        </tr>`
+      );
+      return (
+        L().head("Quản lý nguồn tin", list.length + " nguồn trong bảng sources") +
+        form +
+        `<div class="list-area">${UI.tbl(["Nguồn", "URL", "Loại", "Độ tin cậy", "Trạng thái", "Số bài", ""], rows)}</div>`
+      );
+    },
+  };
 })(window.App);

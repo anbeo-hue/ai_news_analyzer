@@ -1,0 +1,130 @@
+/* Trang danh sách: Lịch sử, Đã lưu, Báo cáo của tôi; bảng dùng chung cho khu quản trị */
+
+.srch {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+}
+.srch .ic {
+  position: absolute;
+  left: 14px;
+  top: 13px;
+  color: var(--mut);
+  pointer-events: none;
+}
+.srch input {
+  padding-left: 42px;
+  background: var(--card-a);
+}
+.list-area {
+  margin-top: var(--s6);
+}
+.list-area .tw {
+  border-bottom: 1px solid var(--ink);
+}
+td.tt {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+td.tt-title .card-link {
+  font: 500 18px/1.35 var(--f-display);
+  color: var(--ink);
+}
+td.tt-title .card-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+td.num {
+  font-variant-numeric: tabular-nums;
+}
+.list-area th:first-child,
+.list-area td:first-child {
+  padding-left: 0;
+}
+.list-area th:last-child,
+.list-area td:last-child {
+  padding-right: 0;
+}
+input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+/* ===================== ĐÃ LƯU (thẻ bài viết) ===================== */
+.cards3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s5);
+}
+.card {
+  padding: var(--s6);
+}
+.card .row {
+  align-items: center;
+}
+.card h2 {
+  font-size: 24px;
+  line-height: 1.22;
+  margin-top: var(--s2);
+}
+.card .sum {
+  font: 400 16px/1.55 var(--f-text);
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card .by {
+  margin-top: auto;
+  padding-top: var(--s2);
+}
+.card-ft {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--s4);
+  margin-top: var(--s2);
+  border-top: 1px solid var(--hair);
+}
+
+/* ===================== BÁO CÁO CỦA TÔI ===================== */
+td.wrap {
+  white-space: normal;
+  max-width: 300px;
+  vertical-align: top;
+  padding-top: 16px;
+}
+.list-area td {
+  vertical-align: top;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+.list-area td .bg {
+  margin-top: 2px;
+}
+.rsn {
+  display: block;
+  font-weight: 600;
+}
+.desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+td.note {
+  font: 400 15px/1.5 var(--f-text);
+  color: var(--ink-2);
+}
+td.note.mut {
+  color: var(--mut);
+}
+.list-area td.tt-title {
+  max-width: 360px;
+  white-space: normal;
+  overflow: visible;
+}

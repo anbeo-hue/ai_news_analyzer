@@ -1,0 +1,133 @@
+/* Khu quản trị: thanh bên, form thêm mới, khung xử lý báo cáo (views/admin) */
+
+.adm {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--s8);
+  align-items: start;
+}
+.sb {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 2px;
+  padding-top: var(--s2);
+  border-top: 3px solid var(--acc);
+}
+.sb b {
+  padding: var(--s3) 0 var(--s3);
+  font: 700 12px/1 var(--f-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.sb a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 11px var(--s3);
+  color: var(--ink-2);
+  font: 500 14.5px/1 var(--f-ui);
+  border-left: 2px solid transparent;
+  transition:
+    background var(--t-in),
+    color var(--t-in),
+    border-color var(--t-in);
+}
+.sb a .ic {
+  color: var(--mut);
+}
+.sb a:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sb a.on {
+  background: var(--card-a);
+  border-left-color: var(--acc);
+  color: var(--acc);
+  font-weight: 600;
+}
+.sb a.on .ic {
+  color: var(--acc);
+}
+.ph-sm h1 {
+  font-size: 40px;
+}
+.ph-sm .chip {
+  align-self: flex-end;
+}
+#am .sts {
+  margin-top: var(--s2);
+}
+#am .g2 .box .tw {
+  border-bottom: 0;
+}
+#am .g2 .box td.tt {
+  max-width: 220px;
+}
+.kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.kv span:last-child {
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+/* Form thêm mới (nguồn tin, chuyên mục) */
+.add {
+  margin-top: var(--s6);
+}
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 var(--s4);
+}
+.add-row .fc {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.add-row .fc.wide {
+  flex: 2 1 280px;
+}
+.add-row label {
+  margin-top: 0;
+}
+.add-row .btn {
+  margin-top: 23px;
+}
+/* Khung xử lý báo cáo */
+.rp-detail {
+  margin-top: var(--s6);
+  border-top: 3px solid var(--acc);
+}
+.rp-detail > h2 {
+  text-transform: none;
+  letter-spacing: 0;
+  font: 500 24px/1.25 var(--f-display);
+  border-bottom-color: var(--hair);
+}
+.rp-text {
+  font: 400 17px/1.55 var(--f-text);
+  margin-top: var(--s3);
+}
+.rp-acts {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  margin-top: var(--s3);
+}
+tr.sel td {
+  background: var(--soft);
+}
+.who b {
+  display: block;
+  font-weight: 600;
+}
+.who .mut {
+  display: block;
+  font-size: 13px;
+}

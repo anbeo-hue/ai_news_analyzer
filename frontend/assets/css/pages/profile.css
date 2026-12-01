@@ -1,0 +1,70 @@
+/* Hồ sơ cá nhân (ProfileView) */
+
+.pf {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: var(--s8);
+  align-items: start;
+  margin-top: var(--s7);
+}
+.pf-id {
+  position: sticky;
+  top: 88px;
+  text-align: center;
+  padding: var(--s7) var(--s6);
+  background: var(--card-a);
+  border: 1px solid var(--hair-a);
+  border-top: 3px solid var(--acc);
+  box-shadow: var(--sh-1);
+}
+.pf-id .av {
+  width: 88px;
+  height: 88px;
+  font: 500 40px/1 var(--f-display);
+  margin: 0 auto var(--s4);
+}
+.pf-id > b {
+  display: block;
+  font: 500 26px/1.2 var(--f-display);
+}
+.pf-id > .mut {
+  margin-top: 4px;
+}
+.pf-meta {
+  margin: var(--s5) 0;
+  text-align: left;
+  border-top: 1px solid var(--hair);
+}
+.pf-meta > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 14px;
+}
+.pf-meta dt {
+  color: var(--mut);
+}
+.pf-meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+.pf-forms {
+  display: grid;
+  gap: var(--s8);
+}
+.pf-sec > h2 {
+  font: 700 12.5px/1.2 var(--f-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--ink);
+}
+.pf-sec .btn {
+  margin-top: var(--s3);
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--s5);
+}

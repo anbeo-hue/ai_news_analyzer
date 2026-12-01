@@ -1,21 +1,268 @@
-/* Biến màu, reset, kiểu chữ nền tảng */
-:root{--bg:#f6f7f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--pri:#1d4ed8;--pri2:#1a3fb0;--on:#fff;--soft:#eef2ff;--bd:#e5e8ee;--line:#cdd5e0;--ok:#047857;--warn:#b45309;--bad:#b91c1c;--fd:"Source Serif 4",Georgia,"Times New Roman",serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1120;--card:#101a2e;--tx:#e7ecf6;--mut:#93a1ba;--pri:#6f9cff;--pri2:#9bbcff;--on:#0a1120;--soft:#15233f;--bd:#1d2a45;--line:#2c3c5c;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}}
-:root[data-theme="dark"]{--bg:#0a1120;--card:#101a2e;--tx:#e7ecf6;--mut:#93a1ba;--pri:#6f9cff;--pri2:#9bbcff;--on:#0a1120;--soft:#15233f;--bd:#1d2a45;--line:#2c3c5c;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}
-html{scroll-padding-top:env(safe-area-inset-top,0px);color-scheme:light dark}
-*{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--tx);font:15px/1.6 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-.wrap{max-width:1120px;margin:auto;padding:0 20px}
-.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ic.big{width:44px;height:44px;color:var(--ok);margin-bottom:6px}
-.page{padding:32px 0 64px;animation:in .25s}
-@keyframes in{from{opacity:0;transform:translateY(6px)}}
-.bad{border-color:var(--bad)!important}
-.er{color:var(--bad);font-size:12.5px;min-height:18px}
-h2.t{font-family:var(--fd);font-weight:600;font-size:26px;line-height:1.25;letter-spacing:-.01em}
-.mut{color:var(--mut);font-size:13.5px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.lnk{color:var(--pri);font-weight:600;background:none;border:0;padding:0;font:inherit;font-weight:600;cursor:pointer}
-.empty{text-align:center;padding:40px 12px;color:var(--mut)}
-.empty .t{color:var(--tx);margin-bottom:6px}
+/* ==========================================================================
+   BIẾN DÙNG CHUNG (design tokens) – phong cách "loang nâu cổ điển"
+   Màu, font, cỡ chữ, khoảng cách, bo góc, đổ bóng, chuyển động đều lấy từ đây.
+   ========================================================================== */
+:root {
+  /* Nền & bề mặt */
+  --paper: #f1efeb; /* nền xám trắng */
+  --paper-2: #e6e2dc; /* nền phụ: rãnh thanh điểm, hàng bảng khi rê chuột */
+  --card: #fbfaf8; /* thẻ đặc */
+  --card-a: rgba(251, 250, 248, 0.86); /* thẻ hơi trong trên vùng loang */
+  --soft: #ebe4dc; /* tô nhẹ khi rê chuột / được chọn */
+
+  /* Chữ */
+  --ink: #2a1c16; /* chữ chính (12.9:1 trên nền) */
+  --ink-2: #3f2f28; /* chữ đọc dài */
+  --mut: #655851; /* chữ phụ (≥5.8:1) */
+
+  /* Đường kẻ & viền */
+  --hair: #d6d0c8; /* kẻ trang trí */
+  --hair-a: rgba(74, 42, 30, 0.14);
+  --field: #7d716a; /* viền ô nhập (≥3:1) */
+
+  /* Màu nhấn */
+  --acc: #4a2a1e; /* nâu sô-cô-la: nút, tab, footer */
+  --acc-h: #5e3627; /* nâu khi rê chuột */
+  --on-acc: #f8f4ee; /* chữ trên nền nâu */
+  --caramel: #8a5530; /* chữ nhấn nhỏ (eyebrow) */
+
+  /* Mức độ tin cậy / trạng thái */
+  --ok: #3d6648;
+  --warn: #7b4f0c;
+  --bad: #a32b24;
+
+  /* Vùng loang */
+  --glow-1: rgba(176, 122, 82, 0.3);
+  --glow-2: rgba(122, 74, 48, 0.16);
+  --glow-3: rgba(201, 160, 128, 0.3);
+  --glow-4: rgba(150, 100, 70, 0.12);
+
+  /* Font */
+  --f-display: "Playfair Display", "Lora", Georgia, "Times New Roman", serif;
+  --f-text: "Source Serif 4", "Lora", Georgia, serif;
+  --f-ui: "Inter", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Cỡ chữ */
+  --fs-xs: 12px;
+  --fs-sm: 13.5px;
+  --fs-md: 15px;
+  --fs-body: 17px;
+  --fs-lg: 19px;
+  --fs-h3: 22px;
+  --fs-h2: 34px;
+  --fs-h1: 52px;
+  --fs-hero: 68px;
+
+  /* Khoảng cách (bội số 4px) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 32px;
+  --s8: 48px;
+  --s9: 64px;
+  --s10: 96px;
+
+  /* Bo góc, đổ bóng */
+  --r: 0;
+  --r-full: 999px;
+  --sh-1: 0 18px 40px -24px rgba(74, 42, 30, 0.28);
+  --sh-2: 0 22px 48px -22px rgba(74, 42, 30, 0.3);
+  --sh-menu: 0 18px 40px -14px rgba(42, 28, 22, 0.25);
+
+  /* Chuyển động */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-in: 0.15s;
+  --t-out: 0.12s;
+
+  --wrap: 1240px;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html {
+  scroll-padding-top: 80px;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  position: relative;
+  overflow-x: clip;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--fs-md)/1.6 var(--f-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+#app {
+  flex: 1 0 auto;
+  width: 100%;
+}
+
+/* Vùng loang nâu nhạt + vân giấy rất mờ phía sau toàn trang */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 620px at 100% 0, var(--glow-1), transparent 70%),
+    radial-gradient(620px 560px at 92% 640px, var(--glow-3), transparent 72%),
+    radial-gradient(700px 520px at 0 820px, var(--glow-2), transparent 70%),
+    radial-gradient(520px 420px at 18% 60px, var(--glow-4), transparent 70%),
+    radial-gradient(760px 560px at 96% 1900px, var(--glow-3), transparent 72%),
+    radial-gradient(640px 520px at 2% 2300px, var(--glow-4), transparent 70%);
+}
+body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .14 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+.wrap {
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 var(--s5);
+}
+.ic {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.ic.big {
+  width: 44px;
+  height: 44px;
+  color: var(--ok);
+  margin-bottom: 6px;
+}
+.page {
+  padding: var(--s8) 0 var(--s9);
+  animation: in 0.3s var(--ease);
+}
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.bad {
+  border-color: var(--bad) !important;
+}
+.er {
+  color: var(--bad);
+  font-size: var(--fs-xs);
+  min-height: 18px;
+  margin-top: 2px;
+}
+.t {
+  font: 500 var(--fs-h2)/1.15 var(--f-display);
+  letter-spacing: -0.4px;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+a,
+button,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(74, 42, 30, 0.12);
+}
+.skip {
+  position: fixed;
+  left: 16px;
+  top: -60px;
+  z-index: 40;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--acc);
+  color: var(--on-acc);
+  font: 600 14px/1 var(--f-ui);
+  cursor: pointer;
+  transition: top 0.15s var(--ease);
+}
+.skip:focus,
+.skip:focus-visible {
+  top: 12px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+#app:focus {
+  outline: 0;
+}
+h3 {
+  font: 600 var(--fs-md)/1.35 var(--f-ui);
+}
+.mut {
+  color: var(--mut);
+  font-size: var(--fs-sm);
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.lnk {
+  color: var(--acc);
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--hair);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--t-in);
+}
+.lnk:hover {
+  text-decoration-color: currentColor;
+}
+.empty {
+  text-align: center;
+  padding: var(--s8) var(--s3);
+  color: var(--mut);
+}
+.empty .t {
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+::selection {
+  background: #e2cdb9;
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
