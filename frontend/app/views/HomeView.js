@@ -4,7 +4,7 @@
   const UI = A.Views.UI;
 
   /* Các bước xử lý của mô hình (chỉ tên bước, không kèm số liệu) */
-  const STEPS = ["Bài viết", "Tiền xử lý văn bản", "TF-IDF", "Logistic Regression", "Chủ đề + độ tin cậy"];
+  const STEPS = ["Bài viết", "Tạo prompt", "Gemini API", "Kiểm tra JSON-lưu vào MYSQL", "Chủ đề + độ tin cậy"];
   const CRITERIA = ["Nguồn tin", "Tác giả", "Dẫn chứng", "Đối chiếu chéo", "Nội dung"];
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -42,8 +42,8 @@
 
   <div class="box an-box">
     <div class="tabs" id="tb" role="tablist" aria-label="Cách nhập bài">
-      <button type="button" class="on" role="tab" id="t-text" aria-selected="true" aria-controls="p-text" data-action="tab" data-t="text">Nhập văn bản</button>
       <button type="button" role="tab" id="t-url" aria-selected="false" aria-controls="p-url" data-action="tab" data-t="url">Nhập URL</button>
+      <button type="button" class="on" role="tab" id="t-text" aria-selected="true" aria-controls="p-text" data-action="tab" data-t="text">Nhập văn bản</button>
     </div>
     <div id="p-text" role="tabpanel" aria-labelledby="t-text">
       <label class="sr" for="tx">Nội dung bài báo</label>
