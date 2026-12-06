@@ -3,3 +3,7 @@ uvicorn
 requests
 beautifulsoup4
 python-dotenv
+pymysql
+bcrypt
+PyJWT
+httpx

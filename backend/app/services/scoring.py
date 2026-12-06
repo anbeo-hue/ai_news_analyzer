@@ -19,15 +19,7 @@ CRITERIA = [
     ("content", "Nội dung", 20),
 ]
 
-# Độ tin cậy của một số nguồn (lấy từ dữ liệu mẫu của frontend).
-# Về sau thay bằng truy vấn cột reliability_score của bảng `sources` trong MySQL.
-KNOWN_SOURCES = {
-    "baomau.vn": 88,
-    "tinnhanh.example": 65,
-    "phantich.example": 82,
-    "blog-khong-ro.example": 30,
-}
-UNKNOWN_SOURCE_SCORE = 50   # có URL nhưng nguồn chưa được đánh giá
+UNKNOWN_SOURCE_SCORE = 50   # tên miền chưa có trong bảng sources (cũng là điểm mặc định khi thêm nguồn mới)
 MANUAL_TEXT_SCORE = 40      # văn bản dán tay, không biết nguồn
 NO_CROSSCHECK_SCORE = 50    # chưa có bài tương tự để đối chiếu: để mức trung lập
 
@@ -38,10 +30,11 @@ def domain_of(url: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
-def source_score(domain: str) -> int:
+def source_score(domain: str, reliability: Optional[float]) -> int:
+    """reliability = sources.reliability_score của tên miền, None nếu tên miền chưa có trong bảng sources."""
     if not domain:
         return MANUAL_TEXT_SCORE
-    return KNOWN_SOURCES.get(domain, UNKNOWN_SOURCE_SCORE)
+    return UNKNOWN_SOURCE_SCORE if reliability is None else round(float(reliability))
 
 
 def author_score(has_author: bool) -> int:
@@ -87,6 +80,7 @@ def trust_total(scores: dict) -> int:
 def build_explanations(
     ai: AIResult,
     domain: str,
+    source_known: bool,
     has_author: bool,
     has_date: bool,
     similar_scores: List[int],
@@ -97,7 +91,7 @@ def build_explanations(
 
     if manual_text:
         out.append(Explanation(type="warn", text="Nội dung do người dùng dán, không xác định được nguồn"))
-    elif domain in KNOWN_SOURCES:
+    elif source_known:
         out.append(Explanation(type="ok", text=f"Nguồn bài viết được xác định rõ ({domain})"))
     else:
         out.append(Explanation(type="warn", text=f"Chưa có đánh giá độ tin cậy cho nguồn {domain}"))

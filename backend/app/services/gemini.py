@@ -17,7 +17,7 @@ import requests
 from pydantic import ValidationError
 
 from ..config import Settings
-from ..schemas import CATEGORIES, AIResult
+from ..schemas import AIResult
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -57,10 +57,10 @@ BAI_VIET>>>
 """
 
 
-def build_prompt(title: str, article: str) -> str:
+def build_prompt(title: str, article: str, categories: List[str]) -> str:
     # Xóa dấu phân cách khỏi bài để người viết bài không "thoát" ra khỏi vùng dữ liệu.
     safe = article.replace("<<<BAI_VIET", "").replace("BAI_VIET>>>", "")
-    return PROMPT.format(categories=json.dumps(CATEGORIES, ensure_ascii=False), title=title or "(không có)", article=safe)
+    return PROMPT.format(categories=json.dumps(categories, ensure_ascii=False), title=title or "(không có)", article=safe)
 
 
 def _extract_text(payload: dict) -> str:
@@ -83,12 +83,16 @@ def parse_ai_json(text: str) -> AIResult:
         result = AIResult.model_validate(data)
     except (json.JSONDecodeError, ValidationError, TypeError, ValueError):
         raise AIError("AI trả về dữ liệu sai định dạng, hãy thử lại")
-
-    # Chuyên mục ngoài danh sách => đưa về "Xã hội" và hạ độ chắc chắn.
-    if result.category not in CATEGORIES:
-        result.category = "Xã hội"
-        result.category_confidence = min(result.category_confidence, 50)
     result.keywords = [k.strip() for k in result.keywords if k.strip()][:5]
+    return result
+
+
+def fit_category(result: AIResult, categories: List[str]) -> AIResult:
+    """Chuyên mục ngoài danh sách (bảng categories) => đưa về "Xã hội" (không có thì chuyên mục đầu tiên)
+    và hạ độ chắc chắn."""
+    if result.category not in categories:
+        result.category = "Xã hội" if "Xã hội" in categories else categories[0]
+        result.category_confidence = min(result.category_confidence, 50)
     return result
 
 
@@ -161,7 +165,7 @@ def mock_ai(title: str, article: str) -> AIResult:
     )
 
 
-def analyze_with_ai(title: str, article: str, settings: Settings) -> AIResult:
+def analyze_with_ai(title: str, article: str, settings: Settings, categories: List[str]) -> AIResult:
     if settings.use_mock_ai:
-        return mock_ai(title, article)
-    return call_gemini(build_prompt(title, article), settings)
+        return fit_category(mock_ai(title, article), categories)
+    return fit_category(call_gemini(build_prompt(title, article, categories), settings), categories)

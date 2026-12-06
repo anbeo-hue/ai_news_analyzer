@@ -10,6 +10,7 @@ Tách riêng khỏi main.py để main.py chỉ lo chuyện web (đường dẫn
 còn nghiệp vụ nằm ở đây và kiểm thử được mà không cần chạy server.
 """
 from datetime import datetime, timezone
+from typing import Callable, List, Optional, Tuple
 
 from ..config import Settings
 from ..schemas import AnalyzeRequest, AnalyzeResponse, ArticleInfo
@@ -18,7 +19,16 @@ from . import fetcher, gemini, scoring
 MODEL_VERSION = "1.0"
 
 
-def analyze(req: AnalyzeRequest, settings: Settings) -> AnalyzeResponse:
+def analyze(req: AnalyzeRequest, settings: Settings, categories: List[str],
+            reliability_of: Callable[[str], Optional[float]] = lambda domain: None) -> AnalyzeResponse:
+    return analyze_full(req, settings, categories, reliability_of)[0]
+
+
+def analyze_full(req: AnalyzeRequest, settings: Settings, categories: List[str],
+                 reliability_of: Callable[[str], Optional[float]] = lambda domain: None,
+                 ) -> Tuple[AnalyzeResponse, fetcher.FetchedArticle]:
+    """Như analyze() nhưng trả kèm nội dung bài đã lấy (để lưu vào bảng articles).
+    categories: tên chuyên mục AI được chọn. reliability_of(domain): độ tin cậy nguồn, None nếu chưa có."""
     manual_text = req.url is None
 
     # 1) Lấy nội dung bài
@@ -26,20 +36,21 @@ def analyze(req: AnalyzeRequest, settings: Settings) -> AnalyzeResponse:
         text = req.text[: settings.max_article_chars]
         first_line = text.strip().splitlines()[0]
         title = first_line[:70] + ("…" if len(first_line) > 70 else "")
-        domain, author, published, url = "", "", "", ""
+        art = fetcher.FetchedArticle(url="", domain="", title=title, text=text, author="", published_at="")
     else:
         art = fetcher.fetch_article(req.url, settings.request_timeout, settings.max_article_chars)
-        text, title, domain = art.text, art.title, art.domain
-        author, published, url = art.author, art.published_at, art.url
+    text, title, domain = art.text, art.title, art.domain
+    author, published, url = art.author, art.published_at, art.url
 
     # 2) AI phân tích nội dung
-    ai = gemini.analyze_with_ai(title, text, settings)
+    ai = gemini.analyze_with_ai(title, text, settings, categories)
 
     # 3) Tính các điểm bằng quy tắc. Thông tin tác giả/ngày đăng lấy từ thẻ HTML, hoặc từ AI nếu HTML không có.
     has_author = bool(author) or ai.has_author_info
     has_date = bool(published) or ai.has_publish_date
+    reliability = reliability_of(domain) if domain else None
     scores = {
-        "source": scoring.source_score(domain),
+        "source": scoring.source_score(domain, reliability),
         "author": scoring.author_score(has_author),
         "evidence": ai.evidence_score,
         "crosscheck": scoring.crosscheck_score(req.similar_scores),
@@ -67,8 +78,8 @@ def analyze(req: AnalyzeRequest, settings: Settings) -> AnalyzeResponse:
         trust_score=total,
         trust_level=scoring.trust_level(total),
         criteria=scoring.build_criteria(scores),
-        explanations=scoring.build_explanations(ai, domain, has_author, has_date, req.similar_scores, manual_text),
+        explanations=scoring.build_explanations(ai, domain, reliability is not None, has_author, has_date, req.similar_scores, manual_text),
         model_name="mock-ai" if settings.use_mock_ai else settings.gemini_model,
         model_version=MODEL_VERSION,
         analyzed_at=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-    )
+    ), art

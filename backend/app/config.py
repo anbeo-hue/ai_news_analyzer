@@ -33,6 +33,12 @@ class Settings:
     cors_origins: list       # các địa chỉ trang web được phép gọi API này
     request_timeout: int     # số giây tối đa chờ khi tải bài báo hoặc gọi Gemini
     max_article_chars: int   # cắt bài báo dài hơn mức này trước khi gửi cho AI (tiết kiệm token)
+    db_host: str = "localhost"
+    db_port: int = 3306
+    db_user: str = "root"
+    db_password: str = ""
+    db_name: str = "ai_news_analyzer"
+    jwt_secret: str = ""     # để trống thì không cấp được token (đăng nhập trả 503)
 
 
 def get_settings() -> Settings:
@@ -50,4 +56,10 @@ def get_settings() -> Settings:
         ),
         request_timeout=int(os.getenv("REQUEST_TIMEOUT", "30")),
         max_article_chars=int(os.getenv("MAX_ARTICLE_CHARS", "12000")),
+        db_host=os.getenv("DB_HOST", "localhost").strip(),
+        db_port=int(os.getenv("DB_PORT", "3306")),
+        db_user=os.getenv("DB_USER", "root").strip(),
+        db_password=os.getenv("DB_PASSWORD", ""),
+        db_name=os.getenv("DB_NAME", "ai_news_analyzer").strip(),
+        jwt_secret=os.getenv("JWT_SECRET", "").strip(),
     )
