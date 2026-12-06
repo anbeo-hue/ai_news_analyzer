@@ -15,8 +15,12 @@
       const ctl = new AbortController(),
         timer = setTimeout(() => ctl.abort(), TIMEOUT);
       let resp;
+      const S = A.Session,
+        token = S.token,
+        headers = { ...(opt && opt.headers) };
+      if (token) headers.Authorization = "Bearer " + token;
       try {
-        resp = await fetch(A.config.apiBase + path, { ...opt, signal: ctl.signal });
+        resp = await fetch(A.config.apiBase + path, { ...opt, headers, signal: ctl.signal });
       } catch (e) {
         throw new Error(
           e.name === "AbortError"
@@ -30,16 +34,56 @@
       try {
         data = await resp.json();
       } catch (e) {}
-      if (!resp.ok) throw new Error(detailText(data && data.detail) || "Máy chủ trả về lỗi " + resp.status);
+      /* Token hết hạn, sai hoặc tài khoản bị khóa: đăng xuất và về trang đăng nhập */
+      if (resp.status === 401 && token && S.token === token) {
+        S.logout();
+        A.Controllers.Layout.render();
+        A.Router.go("login");
+      }
+      if (!resp.ok) {
+        const err = new Error(detailText(data && data.detail) || "Máy chủ trả về lỗi " + resp.status);
+        err.status = resp.status;
+        throw err;
+      }
       return data;
+    },
+    get(path, params) {
+      const q = new URLSearchParams(params || {}).toString();
+      return this.request(path + (q ? "?" + q : ""));
+    },
+    post(path, body) {
+      return this.send("POST", path, body);
+    },
+    put(path, body) {
+      return this.send("PUT", path, body);
+    },
+    del(path) {
+      return this.request(path, { method: "DELETE" });
+    },
+    send(method, path, body) {
+      return this.request(path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    },
+    /* Danh sách có phân trang: lấy trang đầu, tối đa 100 dòng (giao diện chưa có nút chuyển trang) */
+    list(path, params) {
+      return this.get(path, { page_size: 100, ...params });
+    },
+    /* Trả về {token, user}. Mật khẩu không bao giờ có trong user */
+    login(email, password) {
+      return this.post("/api/auth/login", { email, password });
+    },
+    register(full_name, email, password) {
+      return this.post("/api/auth/register", { full_name, email, password });
+    },
+    me() {
+      return this.request("/api/auth/me");
     },
     /* payload: {url} hoặc {text}. Trả về kết quả phân tích (xem backend/README.md) */
     analyze(payload) {
-      return this.request("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }).then((d) => {
+      return this.post("/api/analyze", payload).then((d) => {
         if (!d || !d.article || typeof d.trust_score !== "number")
           throw new Error("Phản hồi từ máy chủ không đúng định dạng");
         return d;

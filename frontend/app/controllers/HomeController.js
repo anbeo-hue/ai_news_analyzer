@@ -1,4 +1,4 @@
-/* Trang chủ và luồng phân tích bài viết: gửi bài tới backend (POST /api/analyze), lưu kết quả rồi mở trang kết quả */
+/* Trang chủ và luồng phân tích bài viết: gửi bài tới backend (POST /api/analyze, backend tự lưu) rồi mở trang kết quả */
 (function (A) {
   const { Models: M, Views: V, Session: S, Router: R } = A,
     toast = (m) => V.Layout.toast(m);
@@ -6,14 +6,20 @@
     busy: false /* đang chờ backend: chặn bấm "Phân tích" nhiều lần */,
     pending: null /* nội dung khách đã nhập trước khi được chuyển sang đăng nhập */,
     init() {
-      R.add("home", () => {
-        V.Layout.mount(V.Home.render(M.Article.all(), !!S.user));
-        V.Home.enhance();
-        if (S.user && C.pending) {
-          V.Home.fill(C.pending);
-          C.pending = null;
-        }
-      });
+      /* Không tải được danh sách bài (backend tắt) thì vẫn hiện trang chủ để nhập bài */
+      R.add("home", () =>
+        R.load(
+          M.Article.list().catch(() => []),
+          (list) => {
+            V.Layout.mount(V.Home.render(list, !!S.user));
+            V.Home.enhance();
+            if (S.user && C.pending) {
+              V.Home.fill(C.pending);
+              C.pending = null;
+            }
+          }
+        )
+      );
       A.Events.register({
         actions: {
           tab: (el) => V.Home.showTab(el.dataset.t),
@@ -45,11 +51,7 @@
               .then((res) => {
                 C.busy = false;
                 V.Home.setBusy(false);
-                A.Controllers.Article.current = M.Analysis.save(
-                  res,
-                  mode === "text" ? v : "",
-                  S.user && S.user.user_id
-                );
+                A.Controllers.Article.current = res.article_id; /* backend đã lưu vào MySQL */
                 toast("Phân tích xong");
                 if (R.current === "home")
                   R.go("result"); /* người dùng đã chuyển trang khác thì không kéo họ quay lại */

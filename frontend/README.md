@@ -29,7 +29,8 @@ Chức năng **Phân tích** gọi backend FastAPI tại `http://localhost:8001`
 uvicorn app.main:app --port 8001
 ```
 
-Tài khoản demo (dữ liệu giả lập trong `app/models/database.js`):
+Mọi dữ liệu (bài viết, lịch sử, bookmark, báo cáo, trang quản trị) đọc/ghi MySQL qua backend.
+Tài khoản demo (tạo bằng `python scripts/seed.py` trong thư mục `backend`):
 
 | Vai trò       | Email             | Mật khẩu   |
 | ------------- | ----------------- | ---------- |
@@ -47,14 +48,13 @@ frontend/
 │   ├── main.js                 Điểm khởi động
 │   ├── core/                   Hạ tầng dùng chung
 │   │   ├── app.js              Vùng tên window.App, cấu hình
-│   │   ├── api.js              Gọi backend (POST /api/analyze)
+│   │   ├── api.js              Gọi backend: gửi token, gặp 401 thì đăng xuất
 │   │   ├── router.js           Router theo hash + phân quyền route
 │   │   ├── events.js           Bắt sự kiện tập trung qua data-action / data-form / data-input
 │   │   ├── session.js          Phiên đăng nhập
 │   │   ├── validator.js        Kiểm tra form, hiện lỗi dưới ô, focus ô lỗi đầu tiên
 │   │   └── utils.js            $, $$, esc, fmt (Intl), today, avg
-│   ├── models/                 MODEL – dữ liệu theo ERD ai_news_analyzer
-│   │   ├── database.js         CSDL giả lập trong bộ nhớ (10 bảng)
+│   ├── models/                 MODEL – gọi API backend theo từng bảng, trả về Promise
 │   │   ├── UserModel.js        users
 │   │   ├── ArticleModel.js     articles (+ nối nguồn, tác giả, chuyên mục, kết quả)
 │   │   ├── AnalysisModel.js    article_analysis
@@ -163,3 +163,5 @@ Mã được định dạng bằng [Prettier](https://prettier.io) theo `.pretti
 ```bash
 npx prettier --write "app/**/*.js" "assets/css/**/*.css" index.html
 ```
+
+> **Quên mật khẩu là chức năng giả lập**: không gửi email, mã xác nhận luôn là `123456`, mật khẩu thật không bị đổi.

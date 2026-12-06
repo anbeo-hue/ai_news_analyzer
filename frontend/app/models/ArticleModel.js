@@ -1,44 +1,32 @@
-/* Bảng articles. find() trả về bài viết đã nối sẵn nguồn, tác giả, chuyên mục và kết quả phân tích. */
+/* Bảng articles (đọc qua API). Mọi hàm trả về Promise.
+   view() đổi bài từ API ({source, author, category, analysis}) sang dạng các View đang dùng ({src, au, cat, an}). */
 (function (A) {
-  const DB = () => A.DB;
+  const Api = () => A.Api;
   const M = (A.Models.Article = {
-    find(id) {
-      const a = DB().find("articles", "article_id", id);
-      return (
-        a && {
-          ...a,
-          src: DB().find("sources", "source_id", a.source_id) || {},
-          au: DB().find("authors", "author_id", a.author_id) || {},
-          cat: DB().find("categories", "category_id", a.category_id) || {},
-          an: DB().find("article_analysis", "article_id", id) || {},
-        }
-      );
-    },
-    all: () =>
-      DB()
-        .all("articles")
-        .map((a) => M.find(a.article_id)),
-    count: () => DB().all("articles").length,
-    /* Bài viết tương tự: lấy từ similar_articles, nếu trống thì gợi ý bài cùng chuyên mục */
-    similar(id) {
-      const a = DB().find("articles", "article_id", id);
-      const l = DB()
-        .where("similar_articles", (x) => x.article_id === id)
-        .map((x) => ({ article: M.find(x.similar_article_id), score: x.similarity_score }))
-        .filter((x) => x.article);
-      return l.length
-        ? l
-        : DB()
-            .where("articles", (x) => x.category_id === a.category_id && x.article_id !== id)
-            .slice(0, 3)
-            .map((x) => ({ article: M.find(x.article_id), score: 0 }));
-    },
-    remove(id) {
-      ["article_analysis", "bookmarks", "reports", "analysis_history"].forEach((t) =>
-        DB().remove(t, (x) => x.article_id === id)
-      );
-      DB().remove("similar_articles", (x) => x.article_id === id || x.similar_article_id === id);
-      DB().remove("articles", (x) => x.article_id === id);
-    },
+    view: (a) =>
+      a && {
+        ...a,
+        src: { ...a.source, name: (a.source && a.source.name) || "Văn bản nhập tay" },
+        au: a.author || {},
+        cat: a.category || {},
+        an: a.analysis || {},
+      },
+    /* Trang chủ: bài có URL đã phân tích, mới nhất trước (không cần đăng nhập) */
+    list: () => Api().list("/api/articles").then((d) => d.items.map(M.view)),
+    /* Trang kết quả: bài + kết quả phân tích mới nhất + bài tương tự + đã lưu chưa */
+    find: (id) =>
+      Api()
+        .get("/api/articles/" + id)
+        .then((d) => ({
+          a: M.view(d),
+          similar: d.similar.map((x) => ({ article: M.view(x.article), score: x.score })),
+          saved: d.bookmarked,
+        })),
+    /* Quản trị */
+    adminList: (q) =>
+      Api()
+        .list("/api/admin/articles", q ? { q } : {})
+        .then((d) => ({ total: d.total, articles: d.items.map(M.view) })),
+    remove: (id) => Api().del("/api/admin/articles/" + id),
   });
 })(window.App);

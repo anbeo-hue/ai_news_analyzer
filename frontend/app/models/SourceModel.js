@@ -1,37 +1,12 @@
-/* Bảng sources (và authors gắn với nguồn) */
+/* Bảng sources (chỉ admin). reliability_score là điểm Nguồn tin dùng khi phân tích bài */
 (function (A) {
   A.Models.Source = {
-    all: () => A.DB.all("sources"),
-    find: (id) => A.DB.find("sources", "source_id", id),
-    urlExists: (u) => A.DB.all("sources").some((x) => x.url === u.toLowerCase()),
-    create({ name, url, source_type, reliability_score }) {
-      return A.DB.insert("sources", {
-        name,
-        url: url.toLowerCase(),
-        description: "",
-        source_type: source_type || "Khác",
-        reliability_score,
-        status: "active",
-        created_at: A.U.today(),
-      });
-    },
-    findOrCreate(url, name, type) {
-      return (
-        A.DB.find("sources", "url", url) ||
-        this.create({ name, url, source_type: type, reliability_score: 50 })
-      );
-    },
-    toggle(id) {
-      const s = this.find(id);
-      s.status = s.status === "active" ? "inactive" : "active";
-      return s;
-    },
-    countArticles: (id) => A.DB.where("articles", (a) => a.source_id === id).length,
-    remove(id) {
-      if (this.countArticles(id)) return { ok: false, msg: "Không thể xóa: nguồn đang có bài viết" };
-      A.DB.remove("authors", (x) => x.source_id === id);
-      A.DB.remove("sources", (x) => x.source_id === id);
-      return { ok: true };
-    },
+    all: () => A.Api.list("/api/admin/sources").then((d) => d.items),
+    /* domain: "vnexpress.net" hoặc cả URL, backend tự chuẩn hóa; trùng tên miền thì lỗi 409 */
+    create: ({ name, domain, source_type, reliability_score }) =>
+      A.Api.post("/api/admin/sources", { name, domain, source_type, reliability_score }),
+    update: (id, fields) => A.Api.put("/api/admin/sources/" + id, fields),
+    /* Nguồn đang có bài viết thì lỗi 409 */
+    remove: (id) => A.Api.del("/api/admin/sources/" + id),
   };
 })(window.App);

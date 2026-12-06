@@ -43,6 +43,13 @@
       const r = this.routes[this.current];
       if (r) r.handler(this.current);
     },
+    /* Chờ dữ liệu từ API rồi mới vẽ trang. Người dùng đã chuyển sang trang khác trong lúc chờ thì bỏ qua */
+    load(promise, draw) {
+      const h = this.current;
+      return promise
+        .then((d) => this.current === h && draw(d))
+        .catch((e) => this.current === h && A.Views.Layout.toast(e.message));
+    },
     start() {
       addEventListener("hashchange", () => {
         const h = location.hash.slice(1) || "home";

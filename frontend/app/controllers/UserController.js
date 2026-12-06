@@ -1,23 +1,30 @@
 /* Các trang của người dùng: dashboard, lịch sử, đã lưu, báo cáo của tôi, hồ sơ */
 (function (A) {
-  const { Models: M, Views: V, Session: S, Validator: Vd, Router: R, U } = A,
-    toast = (m) => V.Layout.toast(m);
+  const { Models: M, Views: V, Session: S, Validator: Vd, Router: R } = A,
+    toast = (m) => V.Layout.toast(m),
+    fail = (e) => toast(e.message);
   const C = (A.Controllers.User = {
     q: "",
+    all: [] /* lịch sử đã tải; ô tìm kiếm lọc trên danh sách này */,
     init() {
       const own = { auth: true, role: "user" };
       R.add("dashboard", () => C.dashboard(), own);
       R.add("history", () => C.history(), own);
-      R.add("bookmarks", () => V.Layout.mount(V.Bookmarks.render(M.Bookmark.list(S.user.user_id))), own);
-      R.add("reports", () => V.Layout.mount(V.MyReports.render(M.Report.byUser(S.user.user_id))), own);
+      R.add("bookmarks", () => R.load(M.Bookmark.list(), (l) => V.Layout.mount(V.Bookmarks.render(l))), own);
+      R.add("reports", () => R.load(M.Report.mine(), (l) => V.Layout.mount(V.MyReports.render(l))), own);
       R.add("profile", () => V.Layout.mount(V.Profile.render(S.user)), { auth: true });
       A.Events.register({
         actions: {
           delh: (el) => {
             if (!V.UI.armed(el)) return;
-            M.History.remove(+el.dataset.i);
-            toast("Đã xóa khỏi lịch sử");
-            C.refreshList();
+            const id = +el.dataset.i;
+            M.History.remove(id)
+              .then(() => {
+                C.all = C.all.filter((h) => h.history_id !== id);
+                toast("Đã xóa khỏi lịch sử");
+                C.refreshList();
+              })
+              .catch(fail);
           },
         },
         inputs: {
@@ -28,57 +35,65 @@
         },
         forms: {
           info: (f) => {
-            if (!Vd.check(f, { n: Vd.required("Vui lòng nhập họ tên"), e: Vd.email })) return;
-            M.User.update(S.user.user_id, {
-              full_name: f.n.value.trim(),
-              email: f.e.value.trim().toLowerCase(),
-            });
-            A.Controllers.Layout.render();
-            R.refresh();
-            toast("Đã lưu thay đổi");
-          },
-          pass: (f) => {
             if (
               !Vd.check(f, {
-                o: (v) => (v === S.user.password ? "" : "Mật khẩu hiện tại chưa đúng"),
-                p: Vd.password,
-                c: Vd.same(f),
+                n: Vd.required("Vui lòng nhập họ tên"),
+                /* API chỉ cho sửa họ tên và avatar */
+                e: (v) => Vd.email(v) || (v.toLowerCase() !== S.user.email ? "Hiện chưa hỗ trợ đổi email" : ""),
               })
             )
               return;
-            S.user.password = f.p.value.trim();
-            f.reset();
-            toast("Đã cập nhật mật khẩu");
+            M.User.updateMe({ full_name: f.n.value.trim(), avatar: S.user.avatar || null })
+              .then(({ user }) => {
+                S.login(user, S.token);
+                A.Controllers.Layout.render();
+                R.refresh();
+                toast("Đã lưu thay đổi");
+              })
+              .catch(fail);
+          },
+          pass: (f) => {
+            if (!Vd.check(f, { o: Vd.required("Vui lòng nhập mật khẩu hiện tại"), p: Vd.password, c: Vd.same(f) }))
+              return;
+            M.User.changePassword(f.o.value, f.p.value.trim())
+              .then(() => {
+                f.reset();
+                toast("Đã cập nhật mật khẩu");
+              })
+              /* 400: mật khẩu hiện tại sai -> báo ngay dưới ô đó */
+              .catch((e) => (e.status === 400 ? Vd.check(f, { o: () => e.message }) : fail(e)));
           },
         },
       });
     },
     dashboard() {
-      const u = S.user,
-        h = M.History.byUser(u.user_id);
-      V.Layout.mount(
-        V.Dashboard.render({
-          user: u,
-          count: h.length,
-          avg: U.avg(h.map((x) => x.a.an.trust_score)),
-          bookmarks: M.Bookmark.countByUser(u.user_id),
-          reports: M.Report.countByUser(u.user_id),
-          dates: h.map((x) => x.created_at),
-          levels: h.map((x) => x.a.an.trust_level),
-          recent: h.slice(0, 4),
-        })
+      R.load(Promise.all([M.History.dashboard(), M.History.byUser(4)]), ([d, recent]) =>
+        V.Layout.mount(
+          V.Dashboard.render({
+            user: S.user,
+            count: d.analyzed,
+            avg: d.avg_trust_score,
+            bookmarks: d.bookmarks,
+            reports: d.reports,
+            dates: M.History.dates(d.daily),
+            levels: M.History.levels(d.by_trust_level),
+            recent,
+          })
+        )
       );
     },
     history() {
       C.q = "";
-      V.Layout.mount(V.History.render(C.listHtml()));
+      R.load(M.History.byUser(), (all) => {
+        C.all = all;
+        V.Layout.mount(V.History.render(C.listHtml()));
+      });
     },
     listHtml() {
-      const all = M.History.byUser(S.user.user_id),
-        q = C.q.trim().toLowerCase();
+      const q = C.q.trim().toLowerCase();
       return V.History.list(
-        all.filter((h) => h.a.title.toLowerCase().includes(q)),
-        all.length
+        C.all.filter((h) => h.a.title.toLowerCase().includes(q)),
+        C.all.length
       );
     },
     refreshList() {

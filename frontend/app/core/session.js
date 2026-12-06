@@ -1,23 +1,28 @@
 (function (A) {
   A.Session = {
     user: null,
+    token: "" /* JWT do backend cấp khi đăng nhập, gửi kèm mỗi yêu cầu cần đăng nhập */,
     restore() {
       try {
-        this.user = A.Models.User.find(+localStorage.getItem("u")) || null;
+        const s = JSON.parse(localStorage.getItem("auth") || "null");
+        if (s && s.token && s.user) Object.assign(this, { token: s.token, user: s.user });
       } catch (e) {
         this.user = null;
+        this.token = "";
       }
     },
-    login(u) {
+    login(u, token) {
       this.user = u;
+      this.token = token;
       try {
-        localStorage.setItem("u", u.user_id);
+        localStorage.setItem("auth", JSON.stringify({ token, user: u }));
       } catch (e) {}
     },
     logout() {
       this.user = null;
+      this.token = "";
       try {
-        localStorage.removeItem("u");
+        localStorage.removeItem("auth");
       } catch (e) {}
     },
     isAdmin() {

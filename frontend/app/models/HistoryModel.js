@@ -1,20 +1,17 @@
-/* Bảng analysis_history: lịch sử phân tích của từng người dùng */
+/* Bảng analysis_history: lịch sử phân tích của người đang đăng nhập (backend tự lọc theo token) */
 (function (A) {
+  /* {count: 3, date: "2026-12-01"} -> ["2026-12-01", "2026-12-01", "2026-12-01"] (dạng UI.bars cần) */
+  const dates = (daily) => daily.flatMap((x) => Array(x.count).fill(x.date));
+  /* {high: 2, low: 1} -> ["high", "high", "low"] (dạng UI.donut cần) */
+  const levels = (by) => Object.entries(by).flatMap(([k, n]) => Array(n).fill(k));
   A.Models.History = {
-    add: (uid, aid, anId) =>
-      A.DB.insert("analysis_history", {
-        user_id: uid,
-        article_id: aid,
-        analysis_id: anId,
-        created_at: A.U.today(),
-      }),
-    byUser: (uid) =>
-      A.DB.where("analysis_history", (h) => h.user_id === uid)
-        .map((h) => ({ ...h, a: A.Models.Article.find(h.article_id) }))
-        .filter((h) => h.a)
-        .sort((x, y) => y.created_at.localeCompare(x.created_at) || y.history_id - x.history_id),
-    remove: (id) => A.DB.remove("analysis_history", (x) => x.history_id === id),
-    count: () => A.DB.all("analysis_history").length,
-    dates: () => A.DB.all("analysis_history").map((x) => x.created_at),
+    dates,
+    levels,
+    byUser: (limit) =>
+      A.Api.list("/api/history", limit ? { page_size: limit } : {}).then((d) =>
+        d.items.map((h) => ({ ...h, a: A.Models.Article.view(h.article) }))
+      ),
+    remove: (id) => A.Api.del("/api/history/" + id),
+    dashboard: () => A.Api.get("/api/dashboard"),
   };
 })(window.App);
