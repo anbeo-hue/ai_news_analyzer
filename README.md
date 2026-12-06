@@ -1,7 +1,8 @@
 # AI News – Phân tích tin tức bằng AI (MVC)
 
-Giao diện web thuần **HTML · CSS · JavaScript**, tổ chức theo mô hình **MVC**, dữ liệu theo ERD `ai_news_analyzer`.
-Giao diện không cần cài đặt hay build. Riêng chức năng **phân tích bài viết** cần bật backend (xem mục Chạy thử).
+Giao diện web thuần **HTML · CSS · JavaScript** (mô hình **MVC**) và backend **FastAPI + MySQL/MariaDB**, dữ liệu theo ERD `ai_news_analyzer`.
+Phân tích bài báo dùng **Gemini** (model có sẵn, không tự train) kết hợp chấm điểm bằng quy tắc.
+Giao diện không cần cài đặt hay build. Đăng nhập và phân tích bài viết cần bật backend (xem mục Chạy thử).
 
 Dự án gồm hai khối:
 
@@ -12,20 +13,70 @@ ai_news_analyzer/
 ```
 
 ## Chạy thử
-**Frontend:** `cd frontend` rồi `python -m http.server 8000` và vào `http://localhost:8000`. Hoặc mở thẳng file `frontend/index.html` bằng trình duyệt (bấm đúp).
 
-**Backend:** xem hướng dẫn trong `backend/README.md`, server chạy ở cổng 8001. Cần bật backend trước thì nút **Phân tích** ở trang chủ mới hoạt động. Chưa có API key Gemini thì để `USE_MOCK_AI=true` trong `backend/.env` (kết quả giả lập, trang kết quả có ghi chú rõ).
+Cần bật **cả backend và frontend**, mỗi cái trong một cửa sổ terminal riêng, và giữ cả hai terminal mở trong lúc dùng.
+Trước đó bật **MySQL** trong XAMPP Control Panel.
 
-Nếu frontend không gọi được backend, trang chủ hiện thông báo "Không kết nối được máy chủ phân tích". Địa chỉ backend đặt ở `frontend/app/core/app.js` (`apiBase`).
+### Lần đầu tiên (chỉ làm một lần)
 
-Tài khoản demo:
+1. Tạo database: trong Navicat/phpMyAdmin tạo database `ai_news_analyzer` từ `backend/ai_news_analyzer.sql`
+   (file này có `DROP TABLE`, **chỉ chạy trên database mới**), rồi chạy lần lượt các file trong `backend/migrations/`.
+2. Cài thư viện và tạo cấu hình:
+
+```
+cd C:\ai_new_analayze\ai_news_analyzer\backend
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+3. Mở `backend/.env`, điền `JWT_SECRET` (tạo bằng `python -c "import secrets; print(secrets.token_hex(32))"`).
+   Có key Gemini thì điền `GEMINI_API_KEY` và đặt `USE_MOCK_AI=false`; chưa có thì để `USE_MOCK_AI=true` (kết quả giả lập).
+4. Tạo tài khoản mẫu: `python scripts/seed.py`
+
+### Mỗi lần chạy
+
+**Terminal 1 – Backend (cổng 8001):**
+
+```
+cd C:\ai_new_analayze\ai_news_analyzer\backend
+uvicorn app.main:app --reload --port 8001
+```
+
+**Terminal 2 – Frontend (cổng 8000):**
+
+```
+cd C:\ai_new_analayze\ai_news_analyzer\frontend
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Mở trình duyệt: **http://localhost:8000**
+
+Dừng server: bấm `Ctrl + C` trong terminal tương ứng. Sửa file `.env` xong phải dừng rồi chạy lại backend.
+
+### Kiểm tra nhanh
+
+| Địa chỉ | Dùng để |
+|---|---|
+| http://localhost:8000 | Giao diện web |
+| http://127.0.0.1:8001/api/health | Kiểm tra backend: cần thấy `"database_connected": true` (và `"mode": "gemini"` nếu đã có key) |
+| http://127.0.0.1:8001/docs | Thử từng API ngay trên trình duyệt |
+| http://127.0.0.1:8001/ | Báo `Not Found` là **bình thường** (backend chỉ có các đường dẫn `/api/...`) |
+
+Lỗi thường gặp:
+- Mở `http://[::]:8000/` (địa chỉ terminal in ra) bị lỗi: dùng `http://localhost:8000`.
+- Trang chủ báo "Không kết nối được máy chủ phân tích": backend chưa chạy, hoặc frontend mở bằng địa chỉ không có trong `CORS_ORIGINS` của `backend/.env`.
+- `"database_connected": false`: chưa bật MySQL trong XAMPP hoặc sai `DB_*` trong `backend/.env`.
+
+Chạy kiểm thử backend: `cd backend` rồi `python -m unittest discover -s tests -v`.
+
+Tài khoản demo (tạo bởi `python scripts/seed.py`):
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
 | Người dùng | `user@ainews.vn` | `user1234` |
 | Quản trị viên | `admin@ainews.vn` | `admin123` |
 
-Mã xác nhận ở bước quên mật khẩu: `123456`.
+Mã xác nhận ở bước quên mật khẩu: `123456` (chức năng giả lập).
 
 ## Cấu trúc thư mục
 
@@ -42,14 +93,13 @@ frontend/
     ├── main.js                 Điểm khởi động
     ├── core/                   Hạ tầng dùng chung
     │   ├── app.js              Tạo vùng tên window.App và cấu hình (apiBase = địa chỉ backend)
-    │   ├── api.js              Gọi backend (POST /api/analyze) và đổi lỗi thành thông báo tiếng Việt
+    │   ├── api.js              Gọi mọi API của backend (gửi kèm token) và đổi lỗi thành thông báo tiếng Việt
     │   ├── utils.js            Hàm tiện ích (esc, fmt, avg...)
     │   ├── validator.js        Kiểm tra dữ liệu form
-    │   ├── session.js          Phiên đăng nhập
+    │   ├── session.js          Phiên đăng nhập: lưu token JWT và thông tin người dùng (localStorage)
     │   ├── events.js           Bắt sự kiện qua data-action / data-form / data-input
     │   └── router.js           Điều hướng #hash và phân quyền
-    ├── models/                 (M) Dữ liệu và nghiệp vụ, không đụng tới DOM
-    │   ├── database.js         Dữ liệu mẫu theo ERD + hàm truy cập bảng
+    ├── models/                 (M) Gọi API backend và chuẩn bị dữ liệu cho View, không đụng tới DOM
     │   ├── UserModel.js        users
     │   ├── CategoryModel.js    categories
     │   ├── SourceModel.js      sources, authors
@@ -77,8 +127,8 @@ frontend/
 
 ```
 Người dùng thao tác  ->  Events (data-action / data-form)  ->  Controller
-Controller  ->  Api (phân tích bài viết: gọi backend)  ->  kết quả AI
-Controller  ->  Model (đọc/ghi dữ liệu)  ->  trả dữ liệu về Controller
+Controller  ->  Model  ->  Api (core/api.js)  ->  backend FastAPI  ->  MySQL / Gemini
+Model  ->  trả dữ liệu về Controller
 Controller  ->  View.render(dữ liệu)  ->  HTML hiển thị trong #app
 ```
 
@@ -87,14 +137,23 @@ Controller  ->  View.render(dữ liệu)  ->  HTML hiển thị trong #app
 - Thêm một trang mới: tạo `XxxView.js`, thêm route và handler vào controller, rồi thêm thẻ `<script>` vào `index.html`.
 
 ## Nối với backend
-Phân tích bài viết đã được nối với backend: `HomeController` gọi `App.Api.analyze()` (`core/api.js`) tới `POST /api/analyze`, rồi `AnalysisModel.save()` lưu kết quả (bài viết, nguồn, tác giả, điểm, phần giải thích) vào dữ liệu trong bộ nhớ và mở trang kết quả. Trang kết quả hiện đủ 5 thanh điểm dạng điểm đạt/điểm tối đa (ví dụ 22/25) và phần "Vì sao bài viết được đánh giá như vậy".
+Toàn bộ dữ liệu đọc/ghi qua API của backend và lưu trong MySQL `ai_news_analyzer` (không còn dữ liệu mẫu trong frontend).
+Danh sách API đầy đủ xem `backend/README.md` hoặc http://127.0.0.1:8001/docs.
 
-Chưa nối:
-- Dữ liệu vẫn nằm trong bộ nhớ (`app/models/database.js`), tải lại trang sẽ về dữ liệu mẫu. Bước sau lưu vào MySQL `ai_news_analyzer` qua backend.
-- Bài viết tương tự đang lấy từ dữ liệu mẫu, chưa dùng embedding. Điểm "Đối chiếu chéo" nhờ đó ở mức trung lập (50).
-- Đăng nhập vẫn dùng tài khoản mẫu trong bộ nhớ.
+| Chức năng | API |
+|---|---|
+| Đăng ký, đăng nhập, hồ sơ, đổi mật khẩu | `/api/auth/*` (token JWT, mật khẩu băm bcrypt) |
+| Phân tích bài viết | `POST /api/analyze` (URL đã phân tích thì trả kết quả cũ, không gọi lại Gemini) |
+| Kết quả, danh sách bài viết | `/api/articles` |
+| Lịch sử, bookmark, báo cáo, dashboard | `/api/history`, `/api/bookmarks`, `/api/reports`, `/api/dashboard` |
+| Khu quản trị | `/api/admin/*` (backend tự kiểm tra quyền admin, sai quyền trả 403) |
+
+Chưa làm:
+- Bài viết tương tự bằng embedding: bảng `similar_articles` chưa có dữ liệu nên điểm "Đối chiếu chéo" ở mức trung lập (50).
+- Quên mật khẩu là chức năng giả lập (mã luôn là `123456`, mật khẩu thật không đổi).
+- Chưa có nút chuyển trang: các danh sách hiện tối đa 100 dòng đầu.
 
 ## Ghi chú
-- Giá trị enum (`role`, `status`, `trust_level`, trạng thái báo cáo) là giả định vì ERD không ghi giá trị.
+- Giá trị enum lấy theo database: `role` user/admin · `users.status` active/blocked · `trust_level` high/medium/low · báo cáo pending/reviewing/resolved/rejected.
 - Các file JS nạp bằng thẻ `<script>` thường (không dùng ES module) để mở trực tiếp được bằng `file://`.
 - Font Be Vietnam Pro và Source Serif 4 tải từ Google Fonts, nếu không có mạng sẽ dùng font hệ thống.
