@@ -110,6 +110,27 @@ class TestFetcher(unittest.TestCase):
         self.assertFalse(fetcher.is_publisher_name("Nguyễn Văn A", "VnExpress", "vnexpress.net"))
         self.assertFalse(fetcher.is_publisher_name("", "", None))
 
+    def _with_head(self, head, body_extra=""):
+        page = self.HTML.replace('<meta property="article:published_time" content="2026-11-01T08:00:00+07:00">', head)
+        return fetcher.parse_html(page.replace("<article>", "<article>" + body_extra).encode("utf-8"),
+                                  "https://voh.com.vn/bai", 12000).published_at
+
+    def test_date_from_ld_json(self):
+        ld = '<script type="application/ld+json">{}</script>'
+        cases = {   # object, list, @graph, và JSON hỏng đứng trước thẻ đúng
+            '{"@type": "NewsArticle", "datePublished": "2026-11-02T09:30:00+07:00"}': "2026-11-02T09:30:00+07:00",
+            '[{"@type": "Organization"}, {"datePublished": "2026-11-03T10:00:00Z"}]': "2026-11-03T10:00:00+00:00",
+            '{"@context": "https://schema.org", "@graph": [{"@type": "WebPage"}, '
+            '{"@type": "NewsArticle", "datePublished": "04/11/2026 07:15"}]}': "2026-11-04T07:15:00",
+        }
+        for data, expected in cases.items():
+            self.assertEqual(self._with_head(ld.format("{hỏng") + ld.format(data)), expected, data)
+
+    def test_date_from_time_tag_and_missing(self):
+        self.assertEqual(self._with_head("", '<time datetime="2026-11-05 08:00">5/11</time>'), "2026-11-05T08:00:00")
+        self.assertEqual(self._with_head('<meta property="article:published_time" content="hôm qua">'), "")
+        self.assertEqual(fetcher.normalize_date("2026-11-01T08:00:00+0700"), "2026-11-01T08:00:00+07:00")
+
     def test_too_short(self):
         with self.assertRaises(fetcher.FetchError):
             fetcher.parse_html(b"<html><body><p>ngan</p></body></html>", "https://a.com", 1000)
@@ -149,8 +170,8 @@ class TestGemini(unittest.TestCase):
 
     def test_call_ok_sends_key_in_header_not_url(self):
         with mock.patch.object(gemini.requests, "post", return_value=FakeResp(200, gemini_payload(GOOD_JSON))) as post:
-            r = gemini.call_gemini("prompt", make_settings())
-        self.assertEqual(r.category, "Công nghệ")
+            r, model = gemini.call_gemini("prompt", make_settings())
+        self.assertEqual((r.category, model), ("Công nghệ", "test-model"))
         args, kwargs = post.call_args
         self.assertNotIn("test-key", args[0])
         self.assertEqual(kwargs["headers"]["x-goog-api-key"], "test-key")
@@ -165,7 +186,35 @@ class TestGemini(unittest.TestCase):
     def test_retries_once_on_503(self):
         seq = [FakeResp(503), FakeResp(200, gemini_payload(GOOD_JSON))]
         with mock.patch.object(gemini.requests, "post", side_effect=seq), mock.patch.object(gemini.time, "sleep"):
-            self.assertEqual(gemini.call_gemini("p", make_settings()).category, "Công nghệ")
+            self.assertEqual(gemini.call_gemini("p", make_settings())[0].category, "Công nghệ")
+
+    def test_fallback_on_503_records_fallback_model(self):
+        seq = [FakeResp(503), FakeResp(503), FakeResp(200, gemini_payload(GOOD_JSON))]
+        with mock.patch.object(gemini.requests, "post", side_effect=seq) as post,              mock.patch.object(gemini.time, "sleep"), self.assertLogs(gemini.log, "WARNING"):
+            r, model = gemini.call_gemini("p", make_settings(gemini_fallback_model="fb-model"))
+        self.assertEqual((r.category, model), ("Công nghệ", "fb-model"))
+        self.assertEqual([c.args[0].split("/models/")[1] for c in post.call_args_list],
+                         ["test-model:generateContent"] * 2 + ["fb-model:generateContent"])
+
+    def test_fallback_on_timeout_and_called_once(self):
+        seq = [gemini.requests.Timeout(), FakeResp(503)]
+        with mock.patch.object(gemini.requests, "post", side_effect=seq) as post,              mock.patch.object(gemini.time, "sleep"), self.assertLogs(gemini.log, "WARNING"):
+            with self.assertRaises(gemini.AIError) as cm:
+                gemini.call_gemini("p", make_settings(gemini_fallback_model="fb-model"))
+        self.assertEqual((cm.exception.status, post.call_count), (503, 2))   # dự phòng chỉ gọi 1 lần
+
+    def test_no_fallback_on_config_or_quota_errors(self):
+        for status in (400, 401, 403, 429):
+            with mock.patch.object(gemini.requests, "post", return_value=FakeResp(status)) as post:
+                with self.assertRaises(gemini.AIError):
+                    gemini.call_gemini("p", make_settings(gemini_fallback_model="fb-model"))
+            self.assertEqual(post.call_count, 1, status)
+
+    def test_no_fallback_configured_keeps_old_behavior(self):
+        with mock.patch.object(gemini.requests, "post", return_value=FakeResp(503)) as post,              mock.patch.object(gemini.time, "sleep"):
+            with self.assertRaises(gemini.AIError) as cm:
+                gemini.call_gemini("p", make_settings())
+        self.assertEqual((cm.exception.status, post.call_count), (503, 2))
 
     def test_missing_key(self):
         with self.assertRaises(gemini.AIError) as cm:
@@ -216,6 +265,12 @@ class TestAnalyzer(unittest.TestCase):
         self.assertEqual(r.model_name, "test-model")
         self.assertTrue(any(e.type == "ok" and "baomau.vn" in e.text for e in r.explanations))
         self.assertTrue(any(e.type == "ok" and e.text == "Có 3 bài tương tự từ 2 nguồn khác" for e in r.explanations))
+
+    def test_model_name_is_the_model_that_answered(self):
+        seq = [FakeResp(503), FakeResp(503), FakeResp(200, gemini_payload(GOOD_JSON))]
+        with mock.patch.object(gemini.requests, "post", side_effect=seq), mock.patch.object(gemini.time, "sleep"),              mock.patch.object(embedding, "embed", return_value=None), self.assertLogs(gemini.log, "WARNING"):
+            r = analyzer.analyze(AnalyzeRequest(text=self.TEXT), make_settings(gemini_fallback_model="fb-model"), CATS)
+        self.assertEqual(r.model_name, "fb-model")
 
     def test_source_name_as_author_falls_back_to_ai(self):
         art = fetcher.FetchedArticle(url="https://vnexpress.net/a", domain="vnexpress.net", title="T",

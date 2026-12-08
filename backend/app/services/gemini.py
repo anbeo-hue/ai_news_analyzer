@@ -8,16 +8,19 @@ Khóa API gửi trong header, không đưa lên URL để khỏi bị ghi vào l
 """
 import hashlib
 import json
+import logging
 import re
 import time
 from collections import Counter
-from typing import List
+from typing import List, Tuple
 
 import requests
 from pydantic import ValidationError
 
 from ..config import Settings
 from ..schemas import AIResult
+
+log = logging.getLogger(__name__)
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -96,11 +99,25 @@ def fit_category(result: AIResult, categories: List[str]) -> AIResult:
     return result
 
 
-def call_gemini(prompt: str, settings: Settings) -> AIResult:
+def call_gemini(prompt: str, settings: Settings) -> Tuple[AIResult, str]:
+    """Trả (kết quả, tên model đã thực sự trả lời).
+    Model chính bận (500/503) hoặc quá giờ => gọi lại một lần bằng GEMINI_FALLBACK_MODEL nếu có.
+    Lỗi 400/401/403/429 là lỗi cấu hình/hạn mức: đổi model không giải quyết được nên không chuyển."""
     if not settings.gemini_api_key:
         raise AIError("Chưa cấu hình GEMINI_API_KEY trong file .env", status=503)
+    primary, fallback = settings.gemini_model, settings.gemini_fallback_model
+    try:
+        return _call_model(prompt, settings, primary, attempts=2), primary
+    except AIError as e:
+        if not fallback or fallback == primary or e.status not in (503, 504):
+            raise
+        log.warning("Model %s lỗi (%s), chuyển sang model dự phòng %s", primary, e, fallback)
+    return _call_model(prompt, settings, fallback, attempts=1), fallback
 
-    url = API_URL.format(model=settings.gemini_model)
+
+def _call_model(prompt: str, settings: Settings, model: str, attempts: int) -> AIResult:
+    """Gọi một model. Lỗi 500/503 thử lại (tổng cộng attempts lần); hết lượt thì AIError status 503."""
+    url = API_URL.format(model=model)
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -114,8 +131,7 @@ def call_gemini(prompt: str, settings: Settings) -> AIResult:
         body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": settings.gemini_thinking_level}
     headers = {"x-goog-api-key": settings.gemini_api_key, "Content-Type": "application/json"}
 
-    last_error = "Không gọi được AI"
-    for attempt in range(2):   # thử tối đa 2 lần cho lỗi tạm thời của máy chủ
+    for attempt in range(attempts):
         try:
             resp = requests.post(url, json=body, headers=headers, timeout=settings.request_timeout)
         except requests.Timeout:
@@ -129,12 +145,13 @@ def call_gemini(prompt: str, settings: Settings) -> AIResult:
             raise AIError("Đã vượt giới hạn số lượt gọi AI, hãy đợi một lúc rồi thử lại", status=429)
         if resp.status_code in (400, 401, 403):
             raise AIError("Gemini từ chối yêu cầu: kiểm tra lại API key và tên model trong .env", status=502)
-        if resp.status_code in (500, 503) and attempt == 0:
-            last_error = "Máy chủ Gemini đang bận"
-            time.sleep(2)
-            continue
+        if resp.status_code in (500, 503):
+            if attempt + 1 < attempts:
+                time.sleep(2)
+                continue
+            raise AIError("Máy chủ Gemini đang bận, hãy thử lại sau", status=503)
         raise AIError(f"Gemini trả lỗi {resp.status_code}")
-    raise AIError(last_error, status=503)
+    raise AIError("Không gọi được AI")   # chỉ tới đây khi attempts < 1
 
 
 # ------------------------- CHẾ ĐỘ GIẢ LẬP (không cần key) -------------------------
@@ -169,7 +186,9 @@ def mock_ai(title: str, article: str) -> AIResult:
     )
 
 
-def analyze_with_ai(title: str, article: str, settings: Settings, categories: List[str]) -> AIResult:
+def analyze_with_ai(title: str, article: str, settings: Settings, categories: List[str]) -> Tuple[AIResult, str]:
+    """Trả (kết quả, tên model đã trả lời) để lưu đúng vào article_analysis.model_name."""
     if settings.use_mock_ai:
-        return fit_category(mock_ai(title, article), categories)
-    return fit_category(call_gemini(build_prompt(title, article, categories), settings), categories)
+        return fit_category(mock_ai(title, article), categories), "mock-ai"
+    result, model = call_gemini(build_prompt(title, article, categories), settings)
+    return fit_category(result, categories), model

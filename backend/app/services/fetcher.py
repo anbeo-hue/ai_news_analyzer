@@ -4,8 +4,10 @@ Các bước: kiểm tra URL an toàn -> tải HTML -> bóc tiêu đề, tác gi
 Chỉ nhận trang HTML công khai; không bao giờ truy cập địa chỉ nội bộ của máy (xem _check_public_host).
 """
 import ipaddress
+import json
 import socket
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional
 from urllib.parse import urljoin, urlparse
 
@@ -58,6 +60,49 @@ def _meta(soup: BeautifulSoup, *names: str) -> str:
     return ""
 
 
+def normalize_date(value: str) -> str:
+    """Chuỗi ngày -> ISO 8601 (vd '2026-11-01T08:00:00+07:00'), dạng storage lưu được vào cột DATETIME.
+    Không đọc được thì trả ''."""
+    value = (value or "").strip()
+    try:
+        return datetime.fromisoformat(value).isoformat()
+    except ValueError:
+        pass
+    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(value, fmt).isoformat()
+        except ValueError:
+            pass
+    return ""
+
+
+def _ld_json_dates(soup: BeautifulSoup):
+    """Các giá trị datePublished trong <script type="application/ld+json">: object, list hoặc @graph."""
+    def walk(node):
+        if isinstance(node, list):
+            for item in node:
+                yield from walk(item)
+        elif isinstance(node, dict):
+            if isinstance(node.get("datePublished"), str):
+                yield node["datePublished"]
+            yield from walk(node.get("@graph"))
+
+    for tag in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        try:
+            yield from walk(json.loads(tag.string or ""))
+        except ValueError:
+            continue   # JSON hỏng thì bỏ qua thẻ này
+
+
+def _published_date(soup: BeautifulSoup) -> str:
+    """Ngày đăng theo thứ tự: thẻ meta -> JSON-LD datePublished -> thẻ <time datetime>."""
+    # shortcut: <time> lấy trong <article> nếu có; trang không có <article> có thể lấy nhầm ngày ở đầu trang.
+    scope = soup.find("article") or soup
+    candidates = [_meta(soup, "article:published_time", "datePublished", "pubdate"), *_ld_json_dates(soup),
+                  *(t["datetime"] for t in scope.find_all("time", attrs={"datetime": True}))]
+    return next((d for d in map(normalize_date, candidates) if d), "")
+
+
 def is_publisher_name(author: str, *names: Optional[str]) -> bool:
     """author trùng (không phân biệt hoa thường, bỏ dấu cách) với một trong các tên báo/tên miền."""
     norm = lambda v: "".join((v or "").split()).casefold()
@@ -70,7 +115,7 @@ def parse_html(html_bytes: bytes, url: str, max_chars: int) -> FetchedArticle:
 
     title = _meta(soup, "og:title") or (soup.title.get_text(strip=True) if soup.title else "")
     author = _meta(soup, "author", "article:author", "og:article:author")
-    published = _meta(soup, "article:published_time", "datePublished", "pubdate")
+    published = _published_date(soup)   # phải đọc trước khi xóa các thẻ <script> bên dưới
 
     # Bỏ các phần không phải nội dung bài: script, menu, chân trang...
     for t in soup(["script", "style", "noscript", "nav", "footer", "header", "aside", "form", "iframe"]):

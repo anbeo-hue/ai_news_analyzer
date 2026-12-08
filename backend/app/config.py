@@ -43,6 +43,7 @@ class Settings:
     embedding_dims: int = 768                       # số chiều vector (outputDimensionality)
     similarity_threshold: float = 0.80              # cosine >= ngưỡng này mới tính là bài tương tự
     gemini_thinking_level: str = ""                 # minimal/low/medium/high; để trống = mặc định của model
+    gemini_fallback_model: str = ""                 # gọi thay khi model chính bận/quá giờ; để trống = tắt
 
 
 def get_settings() -> Settings:
@@ -70,4 +71,5 @@ def get_settings() -> Settings:
         embedding_dims=int(os.getenv("EMBEDDING_DIMS", "768")),
         similarity_threshold=float(os.getenv("SIMILARITY_THRESHOLD", "0.80")),
         gemini_thinking_level=os.getenv("GEMINI_THINKING_LEVEL", "").strip().lower(),
+        gemini_fallback_model=os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip(),
     )

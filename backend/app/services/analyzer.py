@@ -52,7 +52,7 @@ def analyze_full(req: AnalyzeRequest, settings: Settings, categories: List[str],
     author, published, url = art.author, art.published_at, art.url
 
     # 2) AI phân tích nội dung
-    ai = gemini.analyze_with_ai(title, text, settings, categories)
+    ai, model_name = gemini.analyze_with_ai(title, text, settings, categories)
 
     # 2b) Tìm bài tương tự. Lỗi embedding KHÔNG làm hỏng phân tích: bỏ qua, Đối chiếu giữ mức trung lập.
     try:
@@ -101,7 +101,7 @@ def analyze_full(req: AnalyzeRequest, settings: Settings, categories: List[str],
             len({c["domain"] for c, _ in matches if c.get("domain") and c["domain"] != domain}), manual_text),
         similar=[SimilarArticle(article_id=c["article_id"], title=c["title"], source_domain=c.get("domain") or "",
                                 similarity=score) for c, score in matches],
-        model_name="mock-ai" if settings.use_mock_ai else settings.gemini_model,
+        model_name=model_name,
         model_version=MODEL_VERSION,
         analyzed_at=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     ), art, vector

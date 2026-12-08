@@ -22,6 +22,7 @@ uvicorn app.main:app --reload --port 8001
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL/MariaDB. XAMPP mặc định: `localhost`, `3306`, `root`, để trống, `ai_news_analyzer` |
 | `JWT_SECRET` | **Bắt buộc** để đăng nhập. Chuỗi ngẫu nhiên ≥ 32 ký tự: `python -c "import secrets; print(secrets.token_hex(32))"`. Đổi khóa thì mọi người phải đăng nhập lại |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `USE_MOCK_AI` | Như trước |
+| `GEMINI_FALLBACK_MODEL` | Model dự phòng, mặc định `gemini-3.5-flash-lite`. Model chính báo 500/503 (sau 1 lần thử lại) hoặc quá thời gian chờ thì gọi lại **một lần** bằng model này và ghi log cảnh báo. Lỗi 400/401/403/429 không chuyển model (lỗi key/tên model/hạn mức). `article_analysis.model_name` ghi model đã thực sự trả lời. Để trống (`GEMINI_FALLBACK_MODEL=`) để tắt |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMS` | Model và số chiều vector để tìm bài tương tự. Mặc định `gemini-embedding-001`, `768` |
 | `SIMILARITY_THRESHOLD` | Độ giống cosine tối thiểu (0-1) để coi là bài tương tự. Mặc định `0.80`, chọn từ 10 bài thật ngày 7/12: cặp khác chủ đề cao nhất 0.754, cặp cùng vụ việc thấp nhất 0.835 (cùng sự kiện, khác báo: 0.956). Có thêm dữ liệu thì in lại bảng bằng `python scripts/bang_cosine.py` và chỉnh |
 
@@ -67,15 +68,16 @@ backend/
 │       ├── listing.py      SQL dùng chung: bài viết + nguồn/tác giả/chuyên mục/kết quả mới nhất, phân trang
 │       ├── storage.py      Chuẩn hóa URL, đọc kết quả cũ, lưu articles -> article_analysis -> analysis_history
 │       ├── analyzer.py     Điều phối cả quy trình
-│       ├── fetcher.py      URL -> tiêu đề, tác giả, ngày đăng, nội dung (có chặn truy cập địa chỉ nội bộ)
-│       ├── gemini.py       Gọi Gemini + chế độ giả lập
+│       ├── fetcher.py      URL -> tiêu đề, tác giả, ngày đăng, nội dung (có chặn truy cập địa chỉ nội bộ).
+│       │                   Ngày đăng: thẻ meta -> JSON-LD `datePublished` -> thẻ <time datetime>, chuẩn hóa ISO 8601
+│       ├── gemini.py       Gọi Gemini (có model dự phòng) + chế độ giả lập
 │       ├── embedding.py    Vector embedding (Gemini hoặc giả lập), cosine, chọn bài tương tự
 │       └── scoring.py      Tính điểm bằng quy tắc, trọng số theo file giao việc
 ├── scripts/
 │   ├── seed.py             Tạo 2 tài khoản mẫu
 │   └── backfill_embeddings.py  Tạo vector cho bài cũ + tính lại similar_articles
 └── tests/
-    ├── test_backend.py     27 bài kiểm thử nghiệp vụ, gồm embedding (không cần mạng, key hay database)
+    ├── test_backend.py     36 bài kiểm thử nghiệp vụ, gồm embedding (không cần mạng, key hay database)
     ├── test_api.py         14 bài: đăng nhập + lưu kết quả phân tích
     ├── test_user_api.py    13 bài: lịch sử, bookmark, báo cáo, chi tiết bài, hồ sơ, mật khẩu, dashboard
     └── test_admin_api.py   14 bài: quản trị + phân quyền (user thường gọi /api/admin/* phải nhận 403)
