@@ -11,6 +11,7 @@
       R.add("login-admin", () => C.login("admin"), { guest: true });
       R.add("register", () => V.Layout.mount(V.Auth.register()), { guest: true });
       R.add("forgot", () => {
+        if (!A.config.forgotPassword) return R.go("login"); /* chức năng đang tắt, xem core/app.js */
         V.Layout.mount(V.Auth.forgot());
         V.Auth.forgotStep(1);
       });

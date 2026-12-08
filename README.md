@@ -76,7 +76,7 @@ Tài khoản demo (tạo bởi `python scripts/seed.py`):
 | Người dùng | `user@ainews.vn` | `user1234` |
 | Quản trị viên | `admin@ainews.vn` | `admin123` |
 
-Mã xác nhận ở bước quên mật khẩu: `123456` (chức năng giả lập).
+Chức năng quên mật khẩu đang **tắt** (`forgotPassword: false` trong `frontend/app/core/app.js`) vì mới chỉ là giả lập.
 
 ## Cấu trúc thư mục
 
@@ -152,7 +152,7 @@ Bài viết tương tự và điểm "Đối chiếu chéo" tính bằng embeddi
 trong `backend/README.md` (cần chạy `migrations/003_embedding.sql`, rồi `python scripts/backfill_embeddings.py` cho bài cũ).
 
 Chưa làm:
-- Quên mật khẩu là chức năng giả lập (mã luôn là `123456`, mật khẩu thật không đổi).
+- Quên mật khẩu: mới có giao diện giả lập (mã luôn là `123456`, mật khẩu thật không đổi), nên đang tắt bằng `forgotPassword: false` trong `frontend/app/core/app.js`: ẩn liên kết ở trang đăng nhập và `#forgot` chuyển về trang đăng nhập. Làm thật cần API gửi mã qua email (SMTP) và bảng lưu mã có hạn dùng.
 
 ## Ghi chú
 - Giá trị enum lấy theo database: `role` user/admin · `users.status` active/blocked · `trust_level` high/medium/low · báo cáo pending/reviewing/resolved/rejected.

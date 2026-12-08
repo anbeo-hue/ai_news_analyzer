@@ -35,7 +35,7 @@
     ${password("lg-p", "Mật khẩu", "Nhập mật khẩu")}
     <div class="row opts">
       <label class="chk"><input type="checkbox" name="r"> Ghi nhớ tôi</label>
-      <a class="lnk" href="#forgot">Quên mật khẩu?</a>
+      ${A.config.forgotPassword ? `<a class="lnk" href="#forgot">Quên mật khẩu?</a>` : ""}
     </div>
     <button class="btn full act">Đăng nhập</button>
   </form>

@@ -164,4 +164,4 @@ Mã được định dạng bằng [Prettier](https://prettier.io) theo `.pretti
 npx prettier --write "app/**/*.js" "assets/css/**/*.css" index.html
 ```
 
-> **Quên mật khẩu là chức năng giả lập**: không gửi email, mã xác nhận luôn là `123456`, mật khẩu thật không bị đổi.
+> **Quên mật khẩu là chức năng giả lập** (không gửi email, mã xác nhận luôn là `123456`, mật khẩu thật không bị đổi) nên đang **tắt**: `forgotPassword: false` trong `app/core/app.js` ẩn liên kết ở trang đăng nhập, và `#forgot` chuyển về trang đăng nhập. Đổi thành `true` khi đã làm thật.
