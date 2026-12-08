@@ -108,6 +108,10 @@ def call_gemini(prompt: str, settings: Settings) -> AIResult:
             "responseMimeType": "application/json",   # yêu cầu Gemini trả JSON
         },
     }
+    # Model Gemini 3 "suy nghĩ" trước khi trả lời (mặc định mức medium) nên có thể rất chậm.
+    # Việc ở đây (tóm tắt, phân loại, chấm điểm) không cần suy luận sâu: đặt mức thấp cho nhanh.
+    if settings.gemini_thinking_level:
+        body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": settings.gemini_thinking_level}
     headers = {"x-goog-api-key": settings.gemini_api_key, "Content-Type": "application/json"}
 
     last_error = "Không gọi được AI"

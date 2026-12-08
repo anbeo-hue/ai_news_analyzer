@@ -44,8 +44,8 @@ def author_score(has_author: bool) -> int:
 
 def crosscheck_score(similar_scores: List[int]) -> int:
     """Nếu có nhiều bài từ nguồn khác nói giống => thông tin được đối chiếu tốt hơn.
-    Lấy trung bình độ giống của tối đa 3 bài giống nhất. Không có bài nào thì trung lập (50).
-    Đây là quy tắc đơn giản, có thể chỉnh khi đã có embedding thật."""
+    similar_scores: độ giống (0-100, từ embedding) của các bài từ NGUỒN KHÁC.
+    Lấy trung bình tối đa 3 bài giống nhất. Không có bài nào thì trung lập (50)."""
     cleaned = [max(0, min(100, s)) for s in similar_scores]
     if not cleaned:
         return NO_CROSSCHECK_SCORE
@@ -83,7 +83,8 @@ def build_explanations(
     source_known: bool,
     has_author: bool,
     has_date: bool,
-    similar_scores: List[int],
+    similar_count: int,
+    other_sources: int,
     manual_text: bool,
 ) -> List[Explanation]:
     """Danh sách ✓/⚠ giải thích vì sao bài được đánh giá như vậy (phần 'Giải thích AI')."""
@@ -106,10 +107,12 @@ def build_explanations(
         if has_date
         else Explanation(type="warn", text="Không thấy ngày xuất bản")
     )
+    # similar_count: số bài tương tự tìm được; other_sources: số nguồn khác trong đó (chỉ nguồn khác mới là đối chiếu)
     out.append(
-        Explanation(type="ok", text=f"Có {len(similar_scores)} bài tương tự từ nguồn khác để đối chiếu")
-        if similar_scores
-        else Explanation(type="warn", text="Chưa tìm thấy bài tương tự để đối chiếu")
+        Explanation(type="ok" if other_sources else "warn",
+                    text=f"Có {similar_count} bài tương tự từ {other_sources} nguồn khác")
+        if similar_count
+        else Explanation(type="warn", text="Chưa tìm thấy bài tương tự")
     )
 
     # Nhận xét do AI viết (tối đa 3 ý mỗi loại để giao diện gọn).

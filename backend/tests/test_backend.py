@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.schemas import AIResult, AnalyzeRequest
-from app.services import analyzer, fetcher, gemini, scoring
+from app.services import analyzer, embedding, fetcher, gemini, scoring
 
 # Trước đây ghi cứng trong code, nay đọc từ bảng categories / sources.
 CATS = ["Kinh tế", "Công nghệ", "Sức khỏe", "Xã hội"]
@@ -103,6 +103,13 @@ class TestFetcher(unittest.TestCase):
         self.assertNotIn("Menu rác", a.text)
         self.assertNotIn("Chân trang", a.text)
 
+    def test_publisher_name_in_author_meta_is_not_author(self):
+        html = self.HTML.replace("Nguyễn Văn A", "Ex Ample").encode("utf-8")   # "example" = tên miền bỏ đuôi
+        self.assertEqual(fetcher.parse_html(html, "https://www.example.com/bai", 12000).author, "")
+        self.assertTrue(fetcher.is_publisher_name(" Vn Express ", "VnExpress"))
+        self.assertFalse(fetcher.is_publisher_name("Nguyễn Văn A", "VnExpress", "vnexpress.net"))
+        self.assertFalse(fetcher.is_publisher_name("", "", None))
+
     def test_too_short(self):
         with self.assertRaises(fetcher.FetchError):
             fetcher.parse_html(b"<html><body><p>ngan</p></body></html>", "https://a.com", 1000)
@@ -189,15 +196,107 @@ class TestAnalyzer(unittest.TestCase):
     def test_url_flow_with_fake_ai(self):
         art = fetcher.FetchedArticle(url="https://baomau.vn/a", domain="baomau.vn", title="Tiêu đề",
                                      text="Nội dung " * 50, author="Nguyễn A", published_at="2026-11-06")
+        candidates = [   # vector bài mới = [1, 0]
+            {"article_id": 1, "title": "Cùng nguồn", "domain": "baomau.vn", "vector": [1, 0]},       # 100, cùng nguồn
+            {"article_id": 2, "title": "Nguồn khác 1", "domain": "khac.vn", "vector": [0.9, 0.43589]},  # 90
+            {"article_id": 3, "title": "Nguồn khác 2", "domain": "khac2.vn", "vector": [0.8, 0.6]},     # 80
+            {"article_id": 4, "title": "Không giống", "domain": "khac3.vn", "vector": [0.6, 0.8]},      # 60 < ngưỡng
+        ]
         with mock.patch.object(analyzer.fetcher, "fetch_article", return_value=art), \
-             mock.patch.object(gemini.requests, "post", return_value=FakeResp(200, gemini_payload(GOOD_JSON))):
-            r = analyzer.analyze(AnalyzeRequest(url="https://baomau.vn/a", similar_scores=[90, 60]),
-                                 make_settings(), CATS, BAOMAU.get)
-        self.assertEqual((r.source_score, r.author_score, r.crosscheck_score), (88, 85, 75))
-        # 88*25 + 85*15 + 80*20 + 75*20 + 70*20 = 2200+1275+1600+1500+1400 = 7975 -> 80
-        self.assertEqual((r.trust_score, r.trust_level), (80, "high"))
+             mock.patch.object(gemini.requests, "post", return_value=FakeResp(200, gemini_payload(GOOD_JSON))), \
+             mock.patch.object(embedding, "embed", return_value=[1, 0]):
+            r, _art, vector = analyzer.analyze_full(AnalyzeRequest(url="https://baomau.vn/a"), make_settings(), CATS,
+                                                    BAOMAU.get, lambda: candidates)
+        self.assertEqual(vector, [1, 0])
+        self.assertEqual([(x.article_id, x.similarity) for x in r.similar], [(1, 100), (2, 90), (3, 80)])
+        # Đối chiếu chỉ tính nguồn khác: trung bình 90, 80 -> 85 (bài cùng nguồn 100 bị bỏ)
+        self.assertEqual((r.source_score, r.author_score, r.crosscheck_score), (88, 85, 85))
+        # 88*25 + 85*15 + 80*20 + 85*20 + 70*20 = 2200+1275+1600+1700+1400 = 8175 -> 82
+        self.assertEqual((r.trust_score, r.trust_level), (82, "high"))
         self.assertEqual(r.model_name, "test-model")
         self.assertTrue(any(e.type == "ok" and "baomau.vn" in e.text for e in r.explanations))
+        self.assertTrue(any(e.type == "ok" and e.text == "Có 3 bài tương tự từ 2 nguồn khác" for e in r.explanations))
+
+    def test_source_name_as_author_falls_back_to_ai(self):
+        art = fetcher.FetchedArticle(url="https://vnexpress.net/a", domain="vnexpress.net", title="T",
+                                     text="Nội dung " * 50, author="VNEXPRESS", published_at="2026-11-06")
+        no_author = dict(GOOD_JSON, has_author_info=False)
+        with mock.patch.object(analyzer.fetcher, "fetch_article", return_value=art),              mock.patch.object(gemini.requests, "post", return_value=FakeResp(200, gemini_payload(no_author))),              mock.patch.object(embedding, "embed", return_value=None):
+            r, art_out, _ = analyzer.analyze_full(AnalyzeRequest(url="https://vnexpress.net/a"), make_settings(), CATS,
+                                                  source_name_of={"vnexpress.net": "Vn Express"}.get)
+        self.assertEqual((r.article.author, art_out.author), ("Không rõ", ""))   # không lưu "VnExpress" vào authors
+        self.assertEqual(r.author_score, scoring.author_score(False))
+
+    def test_only_same_source_keeps_neutral(self):
+        art = fetcher.FetchedArticle(url="https://baomau.vn/b", domain="baomau.vn", title="T", text="Nội dung " * 50,
+                                     author="", published_at="")
+        same = [{"article_id": 1, "title": "Cùng nguồn", "domain": "baomau.vn", "vector": [1, 0]}]
+        with mock.patch.object(analyzer.fetcher, "fetch_article", return_value=art), \
+             mock.patch.object(embedding, "embed", return_value=[1, 0]):
+            r, _, _ = analyzer.analyze_full(AnalyzeRequest(url="https://baomau.vn/b"), make_settings(use_mock_ai=True),
+                                            CATS, BAOMAU.get, lambda: same)
+        self.assertEqual((r.crosscheck_score, len(r.similar)), (50, 1))
+        self.assertTrue(any(e.type == "warn" and e.text == "Có 1 bài tương tự từ 0 nguồn khác" for e in r.explanations))
+
+    def test_embedding_error_does_not_break_analysis(self):
+        boom = mock.Mock(side_effect=AssertionError("không được lấy danh sách bài khi không có vector"))
+        with mock.patch.object(embedding, "embed", side_effect=embedding.EmbeddingError("hỏng", 503)):
+            r, _, vector = analyzer.analyze_full(AnalyzeRequest(text=self.TEXT), make_settings(use_mock_ai=True),
+                                                 CATS, candidates_of=boom)
+        self.assertIsNone(vector)
+        self.assertEqual((r.crosscheck_score, r.similar), (50, []))
+        self.assertTrue(any(e.type == "warn" and e.text == "Chưa tìm thấy bài tương tự" for e in r.explanations))
+
+    def test_mock_mode_embeds_without_network(self):
+        with mock.patch.object(embedding.requests, "post", side_effect=AssertionError("không được gọi mạng")):
+            _, _, vector = analyzer.analyze_full(AnalyzeRequest(text=self.TEXT), make_settings(use_mock_ai=True), CATS)
+        self.assertEqual(len(vector), 768)
+
+
+class TestEmbedding(unittest.TestCase):
+    def test_cosine(self):
+        self.assertAlmostEqual(embedding.cosine([1, 2, 3], [2, 4, 6]), 1.0)
+        self.assertAlmostEqual(embedding.cosine([1, 0], [0, 1]), 0.0)
+        self.assertAlmostEqual(embedding.cosine([1, 0], [-1, 0]), -1.0)
+        self.assertEqual(embedding.cosine([0, 0], [1, 1]), 0.0)     # vector 0 không chia cho 0
+        self.assertEqual(embedding.cosine([1, 0], [1, 0, 0]), 0.0)  # khác số chiều
+
+    def test_top_similar_threshold_order_limit(self):
+        cands = [{"article_id": i, "vector": v} for i, v in enumerate([[0.8, 0.6], [1, 0], [0.6, 0.8], [0.9, 0.43589]])]
+        got = embedding.top_similar([1, 0], cands, 0.75)
+        self.assertEqual([(c["article_id"], s) for c, s in got], [(1, 100), (3, 90), (0, 80)])
+        self.assertEqual(len(embedding.top_similar([1, 0], cands * 3, 0.0)), 5)   # tối đa 5 bài
+        self.assertEqual(embedding.top_similar(None, cands, 0.0), [])
+
+    def test_other_source_only(self):
+        matches = [({"domain": "a.vn"}, 99), ({"domain": "b.vn"}, 80), ({"domain": ""}, 90), ({"domain": "c.vn"}, 70)]
+        self.assertEqual(embedding.other_source_scores(matches, "a.vn"), [80, 70])
+        self.assertEqual(embedding.other_source_scores(matches, ""), [99, 80, 70])   # văn bản dán tay
+
+    def test_mock_vector_stable_and_meaningful(self):
+        a = "Ngân hàng nhà nước giảm lãi suất điều hành từ tháng mười hai"
+        b = "Ngân hàng nhà nước giảm lãi suất điều hành, áp dụng từ tháng mười hai năm nay"
+        c = "Đội tuyển bóng đá thắng trận chung kết sau loạt sút luân lưu"
+        self.assertEqual(embedding.mock_vector(a, 768), embedding.mock_vector(a, 768))
+        sim = lambda x, y: embedding.cosine(embedding.mock_vector(x, 768), embedding.mock_vector(y, 768))
+        self.assertGreater(sim(a, b), 0.75)
+        self.assertLess(sim(a, c), 0.3)
+
+    def test_call_api(self):
+        s = make_settings(embedding_dims=3)
+        ok = FakeResp(200, {"embedding": {"values": [0.1, 0.2, 0.3]}})
+        with mock.patch.object(embedding.requests, "post", return_value=ok) as post:
+            self.assertEqual(embedding.embed("Tiêu đề", "Nội dung", s), [0.1, 0.2, 0.3])
+        body = post.call_args.kwargs["json"]
+        self.assertEqual((body["outputDimensionality"], body["content"]["parts"][0]["text"]), (3, "Tiêu đề\n\nNội dung"))
+        self.assertEqual(post.call_args.kwargs["headers"]["x-goog-api-key"], "test-key")
+        self.assertNotIn("test-key", post.call_args.args[0])   # key không nằm trên URL
+        for resp, status in [(FakeResp(429, {}), 429), (FakeResp(200, {"embedding": {"values": [1, 2]}}), 502),
+                             (FakeResp(200, {"oops": 1}), 502)]:
+            with mock.patch.object(embedding.requests, "post", return_value=resp), \
+                 self.assertRaises(embedding.EmbeddingError) as cm:
+                embedding.embed("t", "x", s)
+            self.assertEqual(cm.exception.status, status)
 
 
 if __name__ == "__main__":

@@ -58,6 +58,12 @@ def _meta(soup: BeautifulSoup, *names: str) -> str:
     return ""
 
 
+def is_publisher_name(author: str, *names: Optional[str]) -> bool:
+    """author trùng (không phân biệt hoa thường, bỏ dấu cách) với một trong các tên báo/tên miền."""
+    norm = lambda v: "".join((v or "").split()).casefold()
+    return bool(norm(author)) and norm(author) in {norm(n) for n in names if n}
+
+
 def parse_html(html_bytes: bytes, url: str, max_chars: int) -> FetchedArticle:
     """Tách thông tin từ HTML. Hàm này không dùng mạng nên kiểm thử được bằng HTML mẫu."""
     soup = BeautifulSoup(html_bytes, "html.parser")
@@ -83,9 +89,12 @@ def parse_html(html_bytes: bytes, url: str, max_chars: int) -> FetchedArticle:
         )
 
     host = (urlparse(url).hostname or "").lower()
+    domain = host[4:] if host.startswith("www.") else host
+    if is_publisher_name(author, domain, domain.split(".")[0]):
+        author = ""   # vd VnExpress ghi tên báo vào meta author: đó không phải tác giả
     return FetchedArticle(
         url=url,
-        domain=host[4:] if host.startswith("www.") else host,
+        domain=domain,
         title=title[:200],
         text=text[:max_chars],
         author=author[:120],

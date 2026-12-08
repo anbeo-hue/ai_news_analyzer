@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from . import db, deps
 from .routers import admin, articles, auth as auth_router, user
 from .schemas import AnalyzeRequest, AnalyzeResponse
-from .services import analyzer, auth, storage
+from .services import analyzer, auth, embedding, storage
 from .services.fetcher import FetchError
 from .services.gemini import AIError
 
@@ -72,11 +72,15 @@ def analyze_article(req: AnalyzeRequest, user: dict = Depends(deps.current_user)
     if not categories:
         raise HTTPException(status_code=503, detail="Chưa có chuyên mục nào đang bật trong bảng categories")
     try:
-        res, art = analyzer.analyze_full(req, deps.settings, list(categories),
-                                         lambda domain: storage.reliability(conn, domain))
+        res, art, vector = analyzer.analyze_full(
+            req, deps.settings, list(categories), lambda domain: storage.reliability(conn, domain),
+            lambda: storage.embedding_candidates(conn, embedding.model_name(deps.settings),
+                                                 deps.settings.embedding_dims, req.url and storage.url_hash(req.url)),
+            lambda domain: storage.source_name(conn, domain))
     except FetchError as e:
         # Người dùng nhập URL không lấy được nội dung -> 422 (dữ liệu đầu vào không xử lý được)
         raise HTTPException(status_code=422, detail=str(e))
     except AIError as e:
         raise HTTPException(status_code=e.status, detail=str(e))
-    return storage.save(conn, user["user_id"], req.url, res, art, categories)
+    return storage.save(conn, user["user_id"], req.url, res, art, categories, vector,
+                        embedding.model_name(deps.settings))

@@ -1,16 +1,17 @@
 """Đọc/ghi kết quả phân tích trong MySQL.
 
-Bảng dùng: categories, sources, authors, articles, article_analysis, analysis_history.
+Bảng dùng: categories, sources, authors, articles, article_analysis, analysis_history,
+article_embeddings, similar_articles.
 Mọi câu SQL dùng tham số %s, không ghép chuỗi.
 """
 import hashlib
 import json
 from datetime import datetime
-from typing import Dict, Optional
+from typing import Dict, List, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from .. import db
-from ..schemas import AnalyzeResponse, ArticleInfo, Explanation
+from ..schemas import AnalyzeResponse, ArticleInfo, Explanation, SimilarArticle
 from . import scoring
 from .fetcher import FetchedArticle
 
@@ -43,12 +44,52 @@ def reliability(conn, domain: str) -> Optional[float]:
     return None if row is None else float(row["reliability_score"])
 
 
+def source_name(conn, domain: str) -> Optional[str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT name FROM sources WHERE domain = %s", (domain,))
+        row = cur.fetchone()
+    return row["name"] if row else None
+
+
 def find_cached(conn, hash_: str) -> Optional[AnalyzeResponse]:
     """Kết quả phân tích mới nhất của URL này, None nếu chưa từng phân tích."""
     with conn.cursor() as cur:
         cur.execute("SELECT article_id FROM articles WHERE url_hash = %s", (hash_,))
         row = cur.fetchone()
     return latest_result(conn, row["article_id"]) if row else None
+
+
+def embedding_candidates(conn, model: str, dims: int, exclude_hash: Optional[str] = None,
+                         exclude_id: Optional[int] = None) -> List[dict]:
+    """Các bài CÓ URL đã có vector cùng model/số chiều: [{article_id, title, domain, vector}].
+    Bài dán tay không bao giờ là bài tương tự của người khác (có thể là văn bản riêng tư)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT a.article_id, a.title, s.domain, e.vector
+               FROM article_embeddings e
+               JOIN articles a ON a.article_id = e.article_id
+               LEFT JOIN sources s ON s.source_id = a.source_id
+               WHERE e.model = %s AND e.dims = %s AND a.url IS NOT NULL AND a.url <> ''
+                 AND (%s IS NULL OR NOT (a.url_hash <=> %s)) AND a.article_id <> %s""",
+            (model, dims, exclude_hash, exclude_hash, exclude_id or 0),
+        )
+        rows = cur.fetchall()
+    return [{**r, "domain": r["domain"] or "", "vector": json.loads(r["vector"])} for r in rows]
+
+
+def similar_of(conn, article_id: int) -> List[SimilarArticle]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT a.article_id, a.title, s.domain, sa.similarity_score
+               FROM similar_articles sa
+               JOIN articles a ON a.article_id = sa.similar_article_id
+               LEFT JOIN sources s ON s.source_id = a.source_id
+               WHERE sa.article_id = %s AND a.url <> ''
+               ORDER BY sa.similarity_score DESC LIMIT 5""",
+            (article_id,),
+        )
+        return [SimilarArticle(article_id=r["article_id"], title=r["title"], source_domain=r["domain"] or "",
+                               similarity=round(float(r["similarity_score"]))) for r in cur.fetchall()]
 
 
 def latest_result(conn, article_id: int) -> Optional[AnalyzeResponse]:
@@ -94,6 +135,7 @@ def latest_result(conn, article_id: int) -> Optional[AnalyzeResponse]:
         analyzed_at=r["analyzed_at"].strftime("%Y-%m-%d"),
         article_id=r["article_id"],
         analysis_id=r["analysis_id"],
+        similar=similar_of(conn, article_id),
     )
 
 
@@ -106,6 +148,29 @@ def _to_datetime(value: str) -> Optional[datetime]:
         return None
 
 
+def save_embedding(cur, article_id: int, model: str, vector: Sequence[float]) -> None:
+    cur.execute(
+        "INSERT INTO article_embeddings (article_id, model, dims, vector) VALUES (%s, %s, %s, %s) "
+        "ON DUPLICATE KEY UPDATE model = VALUES(model), dims = VALUES(dims), vector = VALUES(vector), "
+        "created_at = CURRENT_TIMESTAMP",
+        (article_id, model[:100], len(vector), json.dumps(list(vector))),
+    )
+
+
+def replace_similar(cur, article_id: int, matches: List[Tuple[int, int]], has_url: bool) -> None:
+    """Ghi lại danh sách bài tương tự của article_id: [(similar_article_id, điểm 0-100)].
+    Bài có URL thì thêm cả chiều ngược lại để bài cũ cũng thấy bài mới (bài dán tay thì không, vì là riêng tư)."""
+    cur.execute("DELETE FROM similar_articles WHERE article_id = %s", (article_id,))
+    for other_id, score in matches:
+        pairs = [(article_id, other_id)] + ([(other_id, article_id)] if has_url else [])
+        for a, b in pairs:
+            cur.execute(
+                "INSERT INTO similar_articles (article_id, similar_article_id, similarity_score) VALUES (%s, %s, %s) "
+                "ON DUPLICATE KEY UPDATE similarity_score = VALUES(similarity_score)",
+                (a, b, score),
+            )
+
+
 def add_history(conn, user_id: int, article_id: int, analysis_id: int) -> None:
     with db.transaction(conn) as cur:
         cur.execute("INSERT INTO analysis_history (user_id, article_id, analysis_id) VALUES (%s, %s, %s)",
@@ -113,8 +178,10 @@ def add_history(conn, user_id: int, article_id: int, analysis_id: int) -> None:
 
 
 def save(conn, user_id: int, url: Optional[str], res: AnalyzeResponse, art: FetchedArticle,
-         categories: Dict[str, int]) -> AnalyzeResponse:
-    """Ghi sources/authors (nếu mới) -> articles -> article_analysis -> analysis_history trong MỘT transaction.
+         categories: Dict[str, int], vector: Optional[Sequence[float]] = None,
+         embedding_model: str = "") -> AnalyzeResponse:
+    """Ghi sources/authors (nếu mới) -> articles -> article_analysis -> analysis_history
+    (+ article_embeddings, similar_articles nếu có vector) trong MỘT transaction.
     url: URL người dùng gửi (None nếu dán văn bản)."""
     with db.transaction(conn) as cur:
         source_id = author_id = None
@@ -163,4 +230,8 @@ def save(conn, user_id: int, url: Optional[str], res: AnalyzeResponse, art: Fetc
 
         cur.execute("INSERT INTO analysis_history (user_id, article_id, analysis_id) VALUES (%s, %s, %s)",
                     (user_id, article_id, analysis_id))
+
+        if vector:
+            save_embedding(cur, article_id, embedding_model, vector)
+            replace_similar(cur, article_id, [(x.article_id, x.similarity) for x in res.similar], bool(url))
     return res.model_copy(update={"article_id": article_id, "analysis_id": analysis_id})

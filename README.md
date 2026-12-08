@@ -148,8 +148,10 @@ Danh sách API đầy đủ xem `backend/README.md` hoặc http://127.0.0.1:8001
 | Lịch sử, bookmark, báo cáo, dashboard | `/api/history`, `/api/bookmarks`, `/api/reports`, `/api/dashboard` |
 | Khu quản trị | `/api/admin/*` (backend tự kiểm tra quyền admin, sai quyền trả 403) |
 
+Bài viết tương tự và điểm "Đối chiếu chéo" tính bằng embedding của Gemini: xem mục *Đối chiếu chéo bằng embedding*
+trong `backend/README.md` (cần chạy `migrations/003_embedding.sql`, rồi `python scripts/backfill_embeddings.py` cho bài cũ).
+
 Chưa làm:
-- Bài viết tương tự bằng embedding: bảng `similar_articles` chưa có dữ liệu nên điểm "Đối chiếu chéo" ở mức trung lập (50).
 - Quên mật khẩu là chức năng giả lập (mã luôn là `123456`, mật khẩu thật không đổi).
 - Chưa có nút chuyển trang: các danh sách hiện tối đa 100 dòng đầu.
 

@@ -1,7 +1,7 @@
 """Kiểm thử đăng nhập và lưu kết quả phân tích qua API thật + MySQL.
 
 Dùng database RIÊNG `ai_news_analyzer_test`: mỗi lần chạy xóa đi tạo lại từ ai_news_analyzer.sql
-+ migrations/001. KHÔNG bao giờ đụng vào database thật (tên DB được cố định và kiểm tra trong code).
++ migrations/001, 003. KHÔNG bao giờ đụng vào database thật (tên DB được cố định và kiểm tra trong code).
 MySQL chưa bật thì các test này tự bỏ qua (skip), 19 test cũ vẫn chạy bình thường.
 """
 import unittest
@@ -34,7 +34,8 @@ def setUpModule():
         cur.execute(f"DROP DATABASE IF EXISTS `{TEST_DB}`")
         cur.execute(f"CREATE DATABASE `{TEST_DB}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
         cur.execute(f"USE `{TEST_DB}`")
-        for f in ("ai_news_analyzer.sql", "migrations/001_quy_trinh_gemini.sql"):
+        for f in ("ai_news_analyzer.sql", "migrations/001_quy_trinh_gemini.sql", "migrations/003_embedding.sql",
+                  "migrations/003_embedding.sql"):   # 003 chạy 2 lần: phải chạy lại được không lỗi
             cur.execute((ROOT / f).read_text(encoding="utf-8"))
             while cur.nextset():
                 pass
@@ -198,6 +199,26 @@ class TestAnalyzeStorage(ApiTest):
         self.assertEqual(query("SELECT COUNT(*) n FROM authors WHERE name = 'Nguyễn Văn A'")[0]["n"], 1)
         self.assertEqual(query("SELECT url FROM articles WHERE article_id = %s", (first["article_id"],))[0]["url"], url)
 
+    def test_similar_from_other_source(self):
+        text = "Ngân hàng trung ương giảm lãi suất điều hành thêm nửa điểm phần trăm từ tháng mười hai. " * 5
+        art = lambda url, domain: fetcher.FetchedArticle(url=url, domain=domain, title="Giảm lãi suất", text=text,
+                                                         author="Lê B", published_at="")
+        with mock.patch.object(fetcher, "fetch_article", return_value=art("https://baomau.vn/lai-suat", "baomau.vn")):
+            first = self.analyze({"url": "https://baomau.vn/lai-suat"}).json()
+        with mock.patch.object(fetcher, "fetch_article", return_value=art("https://khac.example/ls", "khac.example")):
+            second = self.analyze({"url": "https://khac.example/ls"}).json()
+        self.assertIn(first["article_id"], [x["article_id"] for x in second["similar"]])
+        self.assertEqual(second["crosscheck_score"], 100)   # nội dung trùng hẳn, nguồn khác
+        self.assertEqual(query("SELECT model, dims FROM article_embeddings WHERE article_id = %s",
+                               (second["article_id"],)), [{"model": "mock-embedding", "dims": 768}])
+        pairs = {(r["article_id"], r["similar_article_id"]) for r in query("SELECT * FROM similar_articles")}
+        self.assertLessEqual({(second["article_id"], first["article_id"]), (first["article_id"], second["article_id"])}, pairs)
+        # Văn bản dán tay không bao giờ là bài tương tự của bài khác (có thể là văn bản riêng tư)
+        pasted = self.analyze({"text": text}).json()
+        targets = {r["similar_article_id"] for r in query("SELECT similar_article_id FROM similar_articles")}
+        self.assertNotIn(pasted["article_id"], targets)
+        self.assertIn(first["article_id"], [x["article_id"] for x in pasted["similar"]])
+
     def test_new_domain_creates_source_50(self):
         url = "https://bao-moi.example/tin-1"
         with mock.patch.object(fetcher, "fetch_article", return_value=self.fake_article(url, "bao-moi.example", "")):
@@ -216,7 +237,7 @@ class TestAnalyzeStorage(ApiTest):
         from app.schemas import AnalyzeRequest
         url = "https://rollback.example/bai"
         with mock.patch.object(fetcher, "fetch_article", return_value=self.fake_article(url, "rollback.example")):
-            res, art = analyzer.analyze_full(AnalyzeRequest(url=url), SETTINGS, ["Kinh tế"])
+            res, art, _vector = analyzer.analyze_full(AnalyzeRequest(url=url), SETTINGS, ["Kinh tế"])
         before = query("SELECT COUNT(*) n FROM articles")[0]["n"]
         with db.connection(SETTINGS) as conn, self.assertRaises(pymysql.err.IntegrityError):
             storage.save(conn, 99999999, url, res, art, {"Kinh tế": 1})   # user không tồn tại -> lỗi ở bước cuối

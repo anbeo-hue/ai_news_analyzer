@@ -15,9 +15,6 @@ class AnalyzeRequest(BaseModel):
 
     url: Optional[str] = None
     text: Optional[str] = Field(default=None, max_length=50000)
-    # Điểm giống (0-100) của các bài từ nguồn khác. Giai đoạn sau sẽ do embedding tính;
-    # hiện để trống thì phần "đối chiếu chéo" ở mức trung lập.
-    similar_scores: List[int] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _exactly_one(self):
@@ -136,6 +133,15 @@ class Explanation(BaseModel):
     text: str
 
 
+class SimilarArticle(BaseModel):
+    """Bài tương tự tìm bằng embedding (bảng similar_articles)."""
+
+    article_id: int
+    title: str
+    source_domain: str
+    similarity: int     # 0-100 = cosine * 100
+
+
 class AnalyzeResponse(BaseModel):
     article: ArticleInfo
     category_prediction: str
@@ -156,3 +162,4 @@ class AnalyzeResponse(BaseModel):
     analyzed_at: str
     article_id: Optional[int] = None    # id trong bảng articles (có sau khi lưu vào MySQL)
     analysis_id: Optional[int] = None   # id trong bảng article_analysis
+    similar: List[SimilarArticle] = []  # tối đa 5 bài giống nhất (backend tự tính, chỉ bài có URL)

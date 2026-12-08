@@ -4,13 +4,13 @@
   const { $, esc, fmt } = A.U;
   const UI = A.Views.UI;
 
-  /* Một dòng bài tương tự (similar_articles) */
+  /* Một dòng bài tương tự (similar_articles, tìm bằng embedding) */
   const similarRow = (x) => `<article class="sim-row" data-action="open" data-i="${x.article.article_id}">
       <div class="x">
         <h3><button type="button" class="card-link" data-action="open" data-i="${x.article.article_id}">${esc(x.article.title)}</button></h3>
         <span class="mut">${esc(x.article.src.name)} · ${esc(x.article.cat.name || "")}</span>
       </div>
-      ${UI.bd(x.score ? x.score + "% giống" : "Cùng chuyên mục", "var(--ink-2)")}
+      ${UI.bd(x.score + "% giống", "var(--ink-2)")}
     </article>`;
 
   /* Form báo cáo bài viết (ẩn cho tới khi bấm "Báo cáo bài viết") */

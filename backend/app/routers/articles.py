@@ -43,15 +43,10 @@ def get_article(article_id: int, user: dict = Depends(deps.current_user), conn=D
         art = card(visible_article(cur, user, article_id))
         cur.execute(f"""SELECT {ARTICLE_COLUMNS}, sa.similarity_score {ARTICLE_FROM}
                         JOIN similar_articles sa ON sa.similar_article_id = a.article_id
-                        WHERE sa.article_id = %s ORDER BY sa.similarity_score DESC LIMIT 5""", (article_id,))
+                        WHERE sa.article_id = %s AND a.url <> ''
+                        ORDER BY sa.similarity_score DESC LIMIT 5""", (article_id,))
+        # Bài tương tự tìm bằng embedding (similar_articles). Bài dán tay không bao giờ hiện ở đây.
         similar = [{"article": card(r), "score": round(float(r["similarity_score"]))} for r in cur.fetchall()]
-        if not similar and art["category"]["category_id"]:
-            # Chưa có bài tương tự (cần embedding): gợi ý bài có URL cùng chuyên mục
-            cur.execute(f"""SELECT {ARTICLE_COLUMNS} {ARTICLE_FROM}
-                            WHERE a.category_id = %s AND a.article_id <> %s AND a.url <> ''
-                              AND an.analysis_id IS NOT NULL
-                            ORDER BY a.article_id DESC LIMIT 3""", (art["category"]["category_id"], article_id))
-            similar = [{"article": card(r), "score": 0} for r in cur.fetchall()]
         saved = one(cur, "SELECT 1 FROM bookmarks WHERE user_id = %s AND article_id = %s",
                     (user["user_id"], article_id))
     result = storage.latest_result(conn, article_id)
