@@ -65,6 +65,15 @@ class TestHistory(UserApiTest):
         for bad in ("page=0", "page_size=0", "page_size=101", "page=abc"):
             self.get(f"/api/history?{bad}", self.a, status=422)
 
+    def test_search_by_title(self):
+        title = self.url_art["article"]["title"]   # "Bài URL <n>"
+        r = self.client.get("/api/history", params={"q": title.lower()}, headers=self.h(self.a)).json()
+        self.assertEqual(([x["article_id"] for x in r["items"]], r["total"]), ([self.url_art["article_id"]], 1))
+        self.assertEqual(self.client.get("/api/history", params={"q": "100%"}, headers=self.h(self.a)).json()["total"], 0)
+        self.assertEqual(self.client.get("/api/history", params={"q": title}, headers=self.h(self.b)).json()["total"], 0)
+        p = self.client.get("/api/history", params={"q": title, "page": 2, "page_size": 1}, headers=self.h(self.a)).json()
+        self.assertEqual((p["total"], p["page"], p["items"]), (1, 2, []))   # total đếm theo bộ lọc, không theo cả lịch sử
+
     def test_requires_login(self):
         for path in ("/api/history", "/api/bookmarks", "/api/reports/mine", "/api/dashboard",
                      f"/api/articles/{self.url_art['article_id']}"):

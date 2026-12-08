@@ -5,8 +5,9 @@
   const L = () => A.Views.AdminLayout;
 
   A.Views.AdminArticles = {
-    render({ articles, total }) {
-      const rows = articles.map(
+    /* d: một trang từ API ({items, total, page, page_size}) */
+    render(d) {
+      const rows = d.items.map(
         (a) => `<tr>
           <td class="tt tt-title" title="${esc(a.title)}"><button type="button" class="card-link" data-action="open" data-i="${a.article_id}">${esc(a.title)}</button></td>
           <td>${esc(a.src.name || "—")}</td>
@@ -18,8 +19,8 @@
         </tr>`
       );
       return (
-        L().head("Quản lý bài viết", total + " bài trong bảng articles", "Tìm theo tiêu đề…") +
-        `<div class="list-area">${UI.tbl(["Tiêu đề", "Nguồn", "Tác giả", "Chuyên mục", "Điểm tin cậy", "Ngày đăng", ""], rows)}</div>`
+        L().head("Quản lý bài viết", d.total + " bài trong bảng articles", "Tìm theo tiêu đề…") +
+        `<div class="list-area">${UI.tbl(["Tiêu đề", "Nguồn", "Tác giả", "Chuyên mục", "Điểm tin cậy", "Ngày đăng", ""], rows)}${UI.pager(d, "admin-articles")}</div>`
       );
     },
   };

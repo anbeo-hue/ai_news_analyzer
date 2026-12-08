@@ -79,7 +79,7 @@ backend/
 └── tests/
     ├── test_backend.py     36 bài kiểm thử nghiệp vụ, gồm embedding (không cần mạng, key hay database)
     ├── test_api.py         14 bài: đăng nhập + lưu kết quả phân tích
-    ├── test_user_api.py    13 bài: lịch sử, bookmark, báo cáo, chi tiết bài, hồ sơ, mật khẩu, dashboard
+    ├── test_user_api.py    14 bài: lịch sử, bookmark, báo cáo, chi tiết bài, hồ sơ, mật khẩu, dashboard
     └── test_admin_api.py   14 bài: quản trị + phân quyền (user thường gọi /api/admin/* phải nhận 403)
 ```
 
@@ -100,7 +100,7 @@ trước khi chạy, không đụng database thật. MySQL chưa bật thì các
 | PUT | `/api/auth/password` | `{old_password, new_password}`; mật khẩu cũ kiểm tra bằng bcrypt ở backend, sai → `400` |
 | POST | `/api/analyze` | Phân tích bài viết và lưu vào MySQL |
 | **Người dùng** | | *(chỉ thấy/sửa dữ liệu của chính mình)* |
-| GET | `/api/history` | Lịch sử phân tích, mới nhất trước |
+| GET | `/api/history` | Lịch sử phân tích, mới nhất trước. `?q=` tìm theo tiêu đề bài |
 | DELETE | `/api/history/{history_id}` | Xóa một mục lịch sử (của người khác hoặc không có → `404`) |
 | GET | `/api/bookmarks` | Bài đã lưu |
 | POST | `/api/bookmarks` | `{article_id}`; lưu lại bài đã lưu không lỗi → `201` |
@@ -130,7 +130,8 @@ Trừ `/api/health`, `/api/auth/register`, `/api/auth/login` và `GET /api/artic
 hay khóa tài khoản có hiệu lực ngay. `user` không bao giờ chứa mật khẩu.
 
 **Phân trang:** mọi API danh sách nhận `?page=` (từ 1) và `?page_size=` (1-100, mặc định 20), trả về
-`{items, total, page, page_size}`. Frontend hiện lấy trang đầu với `page_size=100`.
+`{items, total, page, page_size}`. Frontend lấy 20 dòng mỗi trang và ghi số trang vào hash (`#history?page=2`);
+trang chủ lấy một lần 100 bài vì chỉ hiện tin trong tuần.
 
 Mã lỗi chung: `400` thao tác không được phép (ví dụ admin tự khóa mình, sai mật khẩu cũ) · `401` sai email/mật khẩu,
 thiếu/sai/hết hạn token, hoặc tài khoản bị khóa khi đang dùng · `403` không phải admin, hoặc đăng nhập vào tài khoản
@@ -207,4 +208,3 @@ sau đó tính lại toàn bộ `similar_articles`. Script **không** chấm l�
 
 1. **Quên mật khẩu là chức năng GIẢ LẬP** (chỉ ở frontend): không gửi email, mã xác nhận luôn là `123456`,
    và mật khẩu thật **không** bị đổi. Muốn làm thật cần API gửi mã qua email (SMTP) + bảng lưu mã có hạn dùng.
-2. Giao diện chưa có nút chuyển trang: các danh sách chỉ hiện 100 dòng đầu.

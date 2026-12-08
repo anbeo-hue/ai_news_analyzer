@@ -18,6 +18,11 @@
 }
 .list-area {
   margin-top: var(--s6);
+  scroll-margin-top: 80px; /* chừa chỗ cho thanh đầu trang dính (64px) khi cuộn tới bảng sau khi chuyển trang */
+}
+/* Focus do code đặt sau khi chuyển trang: vùng này không bấm được nên không vẽ khung quanh cả bảng */
+.list-area:focus {
+  outline: none;
 }
 .list-area .tw {
   border-bottom: 1px solid var(--ink);
@@ -127,4 +132,126 @@ td.note.mut {
   max-width: 360px;
   white-space: normal;
   overflow: visible;
+}
+
+/* ===================== PHÂN TRANG (UI.pager) ===================== */
+.pg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s5);
+  margin-top: var(--s6);
+}
+.pg-info {
+  margin: 0;
+  color: var(--mut);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.pg ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pg a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--hair);
+  border-radius: var(--r);
+  background: var(--card-a);
+  color: var(--acc);
+  font: 600 var(--fs-md)/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition:
+    background var(--t-in) var(--ease),
+    border-color var(--t-in) var(--ease),
+    transform var(--t-in) var(--ease);
+}
+.pg a[href]:hover {
+  background: var(--soft);
+  border-color: var(--acc);
+  transform: translateY(-1px);
+}
+.pg a[href]:active {
+  transform: translateY(1px);
+  transition-duration: 0.09s;
+}
+.pg a:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.pg a[aria-current="page"] {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+}
+.pg a[aria-current="page"]:hover {
+  background: var(--acc-h);
+}
+.pg a[aria-disabled="true"] {
+  color: var(--mut);
+  opacity: 0.55;
+  cursor: default;
+}
+.pg-step .ic {
+  width: 16px;
+  height: 16px;
+}
+.pg-step.prev .ic {
+  transform: rotate(90deg);
+}
+.pg-step.next .ic {
+  transform: rotate(-90deg);
+}
+.pg-gap {
+  min-width: 20px;
+  text-align: center;
+  color: var(--mut);
+}
+@media (max-width: 560px) {
+  .pg {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pg ul {
+    justify-content: center;
+  }
+  .pg-info {
+    text-align: center;
+  }
+  /* Màn hẹp: Trước/Sau chỉ còn mũi tên (tên vẫn có trong aria-label) */
+  .pg-step .pg-t {
+    display: none;
+  }
+  /* 7 nút trên một hàng ở 320px: hẹp lại nhưng vẫn cao 44px */
+  .pg ul {
+    gap: 2px;
+  }
+  .pg a {
+    min-width: 38px;
+    padding: 0 var(--s2);
+  }
+  .pg-gap {
+    min-width: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg a {
+    transition: none;
+  }
+  .pg a[href]:hover,
+  .pg a[href]:active {
+    transform: none;
+  }
 }

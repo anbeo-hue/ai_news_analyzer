@@ -52,6 +52,11 @@ def where(conditions: list) -> str:
     return ("WHERE " + " AND ".join(conditions)) if conditions else ""
 
 
+def like(q: str) -> str:
+    """Chuỗi tìm kiếm -> mẫu LIKE '%...%', thoát ký tự \\ % _ do người dùng gõ."""
+    return "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 def one(cur, sql: str, args: Sequence) -> Optional[dict]:
     cur.execute(sql, tuple(args))
     return cur.fetchone()

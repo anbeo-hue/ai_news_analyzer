@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .. import deps
 from ..services import auth, scoring
-from ..services.listing import ARTICLE_COLUMNS, ARTICLE_FROM, card, one, paged, where
+from ..services.listing import ARTICLE_COLUMNS, ARTICLE_FROM, card, like, one, paged, where
 from .user import REPORT_COLUMNS, REPORT_FROM, report_row
 
 router = APIRouter(prefix="/api/admin", tags=["Quản trị"], dependencies=[Depends(deps.require_admin)])
@@ -53,11 +53,6 @@ def _delete(conn, sql: str, row_id: int) -> None:
         raise HTTPException(status_code=404, detail="Không tìm thấy dữ liệu cần xóa")
 
 
-def _like(q: str) -> str:
-    """Chuỗi tìm kiếm -> mẫu LIKE '%...%', thoát ký tự \\ % _ do người dùng gõ."""
-    return "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
-
 def _not_blank(v):
     if v is not None and not v.strip():
         raise ValueError("Không được để trống")
@@ -83,7 +78,7 @@ def list_users(q: str = "", page: deps.Page = Depends(deps.page_params), conn=De
     cond, args = [], []
     if q.strip():
         cond.append("(u.full_name LIKE %s OR u.email LIKE %s)")
-        args += [_like(q)] * 2
+        args += [like(q)] * 2
     with conn.cursor() as cur:
         return paged(cur, USER_COLUMNS, f"FROM users u {where(cond)}", args, "u.user_id", page, _user_row)
 
@@ -245,7 +240,7 @@ def list_articles(category_id: Optional[int] = None, trust_level: Optional[Liter
         args.append(trust_level)
     if q.strip():
         cond.append("a.title LIKE %s")
-        args.append(_like(q))
+        args.append(like(q))
     with conn.cursor() as cur:
         return paged(cur, ARTICLE_COLUMNS, f"{ARTICLE_FROM} {where(cond)}", args, "a.article_id DESC", page, card)
 

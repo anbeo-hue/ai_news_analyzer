@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from .. import deps
-from ..services.listing import ARTICLE_COLUMNS, ARTICLE_FROM, card, one, paged
+from ..services.listing import ARTICLE_COLUMNS, ARTICLE_FROM, card, like, one, paged
 from .articles import visible_article
 
 router = APIRouter(prefix="/api", tags=["Người dùng"])
@@ -31,13 +31,18 @@ class ReportIn(BaseModel):
 
 # ----------------------------- LỊCH SỬ -----------------------------
 @router.get("/history")
-def history(page: deps.Page = Depends(deps.page_params), user=Depends(deps.current_user), conn=Depends(deps.get_conn)):
+def history(q: str = "", page: deps.Page = Depends(deps.page_params), user=Depends(deps.current_user),
+            conn=Depends(deps.get_conn)):
+    """q: tìm theo tiêu đề bài."""
+    cond, args = "", [user["user_id"]]
+    if q.strip():
+        cond, args = " AND a.title LIKE %s", args + [like(q)]
     with conn.cursor() as cur:
         return paged(
             cur,
             f"h.history_id, h.analysis_id AS history_analysis_id, h.created_at AS history_created_at, {ARTICLE_COLUMNS}",
-            f"{ARTICLE_FROM} JOIN analysis_history h ON h.article_id = a.article_id WHERE h.user_id = %s",
-            [user["user_id"]], "h.created_at DESC, h.history_id DESC", page,
+            f"{ARTICLE_FROM} JOIN analysis_history h ON h.article_id = a.article_id WHERE h.user_id = %s{cond}",
+            args, "h.created_at DESC, h.history_id DESC", page,
             lambda r: {"history_id": r["history_id"], "article_id": r["article_id"],
                        "analysis_id": r["history_analysis_id"], "created_at": r["history_created_at"],
                        "article": card(r)},

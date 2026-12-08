@@ -132,6 +132,42 @@
         <span class="by">${esc(a.src.name)} · ${fmt(a.published_at)}</span>
       </article>`,
 
+    /* Phân trang dưới danh sách. d = {total, page, page_size} từ API; base = route, ví dụ "history".
+       Mỗi nút là liên kết #history?page=N nên tải lại trang hoặc bấm Back vẫn đúng trang.
+       Nhiều trang thì rút gọn: 1 … 4 5 6 … 12. Chỉ có 1 trang thì không hiện gì. */
+    pager(d, base) {
+      const n = Math.ceil(d.total / d.page_size),
+        p = d.page;
+      if (n <= 1) return "";
+      const num = (k) => k.toLocaleString("vi-VN");
+      const href = (k) => `#${base}${k > 1 ? "?page=" + k : ""}`;
+      const page = (k) =>
+        k === p
+          ? `<li><a href="${href(k)}" aria-current="page" aria-label="Trang ${num(k)}, trang đang xem">${num(k)}</a></li>`
+          : `<li><a href="${href(k)}" aria-label="Trang ${num(k)}">${num(k)}</a></li>`;
+      /* Trước/Sau: ở trang đầu/cuối thì là liên kết không có href (không bấm, không nhận Tab) */
+      const step = (k, text, label, cls) =>
+        `<li><a class="pg-step ${cls}"${k >= 1 && k <= n ? ` href="${href(k)}"` : ' aria-disabled="true"'} aria-label="${label}">` +
+        (cls === "prev" ? I("chev") + `<span class="pg-t">${text}</span>` : `<span class="pg-t">${text}</span>` + I("chev")) +
+        `</a></li>`;
+      /* Trang đầu, trang cuối và hai trang kề trang đang xem; khoảng trống đúng 1 trang thì hiện luôn số đó */
+      const keep = [...new Set([1, p - 1, p, p + 1, n])].filter((k) => k >= 1 && k <= n).sort((a, b) => a - b);
+      let items = "",
+        last = 0;
+      for (const k of keep) {
+        if (k - last === 2) items += page(k - 1);
+        else if (k - last > 2) items += `<li class="pg-gap" aria-hidden="true">…</li>`;
+        items += page(k);
+        last = k;
+      }
+      const from = (p - 1) * d.page_size + 1,
+        to = Math.min(d.total, p * d.page_size);
+      return `<nav class="pg" aria-label="Phân trang">
+        <p class="pg-info">Hiển thị ${num(from)}–${num(to)} trên ${num(d.total)}</p>
+        <ul>${step(p - 1, "Trước", "Trang trước", "prev")}${items}${step(p + 1, "Sau", "Trang sau", "next")}</ul>
+      </nav>`;
+    },
+
     /* Nút xóa cần bấm hai lần: lần đầu chỉ "lên đạn", trả về true ở lần bấm thứ hai trong 3 giây */
     armed(el) {
       if (el.dataset.sure) return true;

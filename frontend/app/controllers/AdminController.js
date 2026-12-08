@@ -75,6 +75,7 @@
         inputs: {
           "admin-search": (el) => {
             C.q = el.value;
+            R.setPage(1);
             C.draw(true);
           },
         },
@@ -122,46 +123,34 @@
       }
       C.draw();
     },
-    /* focus: giữ con trỏ trong ô tìm kiếm khi đang gõ */
+    /* Vẽ trang quản trị hiện tại ở số trang trong hash (#admin-users?page=2). focus: giữ con trỏ trong ô tìm kiếm khi đang gõ */
     draw(focus) {
       const p = PAGES.includes(R.current) ? R.current : "admin",
         q = C.q.trim(),
+        page = R.page(),
         AV = V.AdminLayout,
         seq = ++C.seq;
       AV.who = S.user.email;
-      const show = (rows, html) => {
+      /* d: dữ liệu API (một trang có d.items, hoặc số liệu tổng quan); render: d -> HTML */
+      const show = (d, render) => {
         if (seq !== C.seq || R.current !== p) return;
-        C.rows = rows;
-        V.Layout.mount(AV.wrap(p, html));
+        C.rows = d.items || [];
+        V.Layout.mount(AV.wrap(p, render(d)));
         AV.restoreSearch(C.q, focus);
+        if (d.page) R.setPage(d.page); /* API trả trang trước khi trang đang xem không còn dòng nào */
       };
-      let job;
-      if (p === "admin") job = M.Analysis.stats().then((d) => show([], V.AdminOverview.render(C.overview(d))));
-      else if (p === "admin-users")
-        job = M.User.all(q).then((d) =>
-          show(
-            d.items,
-            V.AdminUsers.render({
-              total: d.total,
-              selfId: S.user.user_id,
-              users: d.items.map((u) => ({ ...u, count: u.analysis_count })),
-            })
-          )
-        );
-      else if (p === "admin-articles") job = M.Article.adminList(q).then((d) => show([], V.AdminArticles.render(d)));
-      else if (p === "admin-sources")
-        job = M.Source.all().then((l) =>
-          show(l, V.AdminSources.render(l.map((s) => ({ ...s, count: s.article_count }))))
-        );
-      else if (p === "admin-categories")
-        job = M.Category.all().then((l) =>
-          show(l, V.AdminCategories.render(l.map((c) => ({ ...c, count: c.article_count }))))
-        );
-      else
-        job = M.Report.all().then((l) =>
-          show(l, V.AdminReports.render({ reports: l, selected: l.find((r) => r.report_id === C.sel) || null }))
-        );
-      job.catch((e) => seq === C.seq && fail(e));
+      const jobs = {
+        admin: () => M.Analysis.stats().then((d) => show(d, (x) => V.AdminOverview.render(C.overview(x)))),
+        "admin-users": () => M.User.all(q, page).then((d) => show(d, (x) => V.AdminUsers.render(x, S.user.user_id))),
+        "admin-articles": () => M.Article.adminList(q, page).then((d) => show(d, V.AdminArticles.render)),
+        "admin-sources": () => M.Source.all(page).then((d) => show(d, V.AdminSources.render)),
+        "admin-categories": () => M.Category.all(page).then((d) => show(d, V.AdminCategories.render)),
+        "admin-reports": () =>
+          M.Report.all(page).then((d) =>
+            show(d, (x) => V.AdminReports.render(x, x.items.find((r) => r.report_id === C.sel) || null))
+          ),
+      };
+      jobs[p]().catch((e) => seq === C.seq && fail(e));
     },
     /* Số liệu từ GET /api/admin/stats -> dạng V.AdminOverview cần */
     overview: (d) => ({

@@ -17,12 +17,13 @@
   </tr>`;
 
   A.Views.MyReports = {
-    render(list) {
+    /* d: một trang từ API ({items, total, page, page_size}) */
+    render(d) {
       return `<header class="ph">
   <div><h1>Báo cáo của tôi</h1><p class="ph-sub">Các báo cáo bài viết bạn đã gửi tới quản trị viên</p></div>
   <a class="btn ghost" href="#home">Tìm bài để báo cáo</a>
 </header>
-<div class="list-area">${UI.tbl(["Bài viết", "Lý do", "Trạng thái", "Ngày gửi", "Phản hồi của quản trị"], list.map(row))}</div>`;
+<div class="list-area">${UI.tbl(["Bài viết", "Lý do", "Trạng thái", "Ngày gửi", "Phản hồi của quản trị"], d.items.map(row))}${UI.pager(d, "reports")}</div>`;
     },
   };
 })(window.App);

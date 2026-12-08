@@ -17,8 +17,9 @@
 </section>`;
 
   A.Views.AdminReports = {
-    render({ reports, selected }) {
-      const rows = reports.map(
+    /* d: một trang từ API ({items, total, page, page_size}); selected: báo cáo đang mở để xử lý */
+    render(d, selected) {
+      const rows = d.items.map(
         (x) => `<tr${selected && selected.report_id === x.report_id ? ' class="sel"' : ""}>
           <td>${esc((x.user || {}).full_name || "—")}</td>
           ${UI.td(x.article ? x.article.title : "Bài đã bị xóa")}
@@ -29,9 +30,9 @@
         </tr>`
       );
       return (
-        L().head("Quản lý báo cáo", reports.length + " báo cáo trong bảng reports") +
+        L().head("Quản lý báo cáo", d.total + " báo cáo trong bảng reports") +
         (selected ? detail(selected) : "") +
-        `<div class="list-area">${UI.tbl(["Người gửi", "Bài viết", "Lý do", "Trạng thái", "Ngày gửi", ""], rows)}</div>`
+        `<div class="list-area">${UI.tbl(["Người gửi", "Bài viết", "Lý do", "Trạng thái", "Ngày gửi", ""], rows)}${UI.pager(d, "admin-reports")}</div>`
       );
     },
     note: () => $("#anote").value.trim(),

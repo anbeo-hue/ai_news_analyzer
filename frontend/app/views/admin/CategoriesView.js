@@ -14,7 +14,8 @@
     </div>`;
 
   A.Views.AdminCategories = {
-    render(list) {
+    /* d: một trang từ API ({items, total, page, page_size}) */
+    render(d) {
       const form = `<section class="box add" aria-labelledby="add-cat">
   <h2 id="add-cat">Thêm chuyên mục</h2>
   <form id="f-cat" data-form="cat" novalidate class="add-row">
@@ -23,20 +24,20 @@
     <button class="btn">Thêm</button>
   </form>
 </section>`;
-      const rows = list.map(
+      const rows = d.items.map(
         (c) => `<tr>
           <td><b>${esc(c.name)}</b></td>
           ${UI.td(c.description)}
           <td>${status(c.status)}</td>
-          <td class="num">${c.count}</td>
+          <td class="num">${c.article_count}</td>
           <td class="mut num">${fmt(c.created_at)}</td>
           <td class="ac">${UI.bt("tgc", c.category_id, c.status === "active" ? "Tắt" : "Bật", "ghost", (c.status === "active" ? "Tắt: " : "Bật: ") + c.name)}${UI.bt("dc", c.category_id, "Xóa", "red", "Xóa chuyên mục: " + c.name)}</td>
         </tr>`
       );
       return (
-        L().head("Quản lý chuyên mục", list.length + " chuyên mục trong bảng categories") +
+        L().head("Quản lý chuyên mục", d.total + " chuyên mục trong bảng categories") +
         form +
-        `<div class="list-area">${UI.tbl(["Chuyên mục", "Mô tả", "Trạng thái", "Số bài", "Ngày tạo", ""], rows)}</div>`
+        `<div class="list-area">${UI.tbl(["Chuyên mục", "Mô tả", "Trạng thái", "Số bài", "Ngày tạo", ""], rows)}${UI.pager(d, "admin-categories")}</div>`
       );
     },
   };

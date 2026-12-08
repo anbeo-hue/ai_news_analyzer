@@ -15,7 +15,8 @@
     </div>`;
 
   A.Views.AdminSources = {
-    render(list) {
+    /* d: một trang từ API ({items, total, page, page_size}) */
+    render(d) {
       const form = `<section class="box add" aria-labelledby="add-src">
   <h2 id="add-src">Thêm nguồn tin</h2>
   <form id="f-src" data-form="src" novalidate class="add-row">
@@ -26,21 +27,21 @@
     <button class="btn">Thêm</button>
   </form>
 </section>`;
-      const rows = list.map(
+      const rows = d.items.map(
         (s) => `<tr>
           <td><b>${esc(s.name)}</b></td>
           <td>${esc(s.url)}</td>
           <td>${esc(s.source_type)}</td>
           <td>${UI.sc(s.reliability_score)}</td>
           <td>${status(s.status)}</td>
-          <td class="num">${s.count}</td>
+          <td class="num">${s.article_count}</td>
           <td class="ac">${UI.bt("tgs", s.source_id, s.status === "active" ? "Tắt" : "Bật", "ghost", (s.status === "active" ? "Tắt: " : "Bật: ") + s.name)}${UI.bt("ds", s.source_id, "Xóa", "red", "Xóa nguồn: " + s.name)}</td>
         </tr>`
       );
       return (
-        L().head("Quản lý nguồn tin", list.length + " nguồn trong bảng sources") +
+        L().head("Quản lý nguồn tin", d.total + " nguồn trong bảng sources") +
         form +
-        `<div class="list-area">${UI.tbl(["Nguồn", "URL", "Loại", "Độ tin cậy", "Trạng thái", "Số bài", ""], rows)}</div>`
+        `<div class="list-area">${UI.tbl(["Nguồn", "URL", "Loại", "Độ tin cậy", "Trạng thái", "Số bài", ""], rows)}${UI.pager(d, "admin-sources")}</div>`
       );
     },
   };

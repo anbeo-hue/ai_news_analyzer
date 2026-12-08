@@ -1,6 +1,7 @@
 /* Gọi backend FastAPI (backend/). Mọi lỗi được đổi thành Error có thông báo tiếng Việt hiển thị được cho người dùng.
    Địa chỉ backend lấy từ App.config.apiBase (core/app.js). Backend cần bật trước: uvicorn app.main:app --port 8001 */
 (function (A) {
+  const PAGE_SIZE = 20; /* số dòng mỗi trang của các danh sách */
   const TIMEOUT = 150000; /* backend chờ Gemini tối đa REQUEST_TIMEOUT giây cho mỗi bước (tải bài, phân tích, embedding), nên frontend chờ tối đa 150 giây */
 
   /* Backend báo lỗi dạng {detail:"..."} (lỗi nghiệp vụ) hoặc {detail:[{msg:"..."}]} (lỗi kiểm tra dữ liệu) */
@@ -47,8 +48,10 @@
       }
       return data;
     },
+    /* Tham số rỗng (q = "") hoặc undefined không gửi lên */
     get(path, params) {
-      const q = new URLSearchParams(params || {}).toString();
+      const kept = Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== "");
+      const q = new URLSearchParams(kept).toString();
       return this.request(path + (q ? "?" + q : ""));
     },
     post(path, body) {
@@ -67,9 +70,13 @@
         body: JSON.stringify(body),
       });
     },
-    /* Danh sách có phân trang: lấy trang đầu, tối đa 100 dòng (giao diện chưa có nút chuyển trang) */
-    list(path, params) {
-      return this.get(path, { page_size: 100, ...params });
+    /* Một trang của danh sách: {items, total, page, page_size}. params: {page, q, ...}.
+       Trang xin vượt quá trang cuối (vừa xóa dòng cuối của trang, hoặc #...?page=99) thì trả trang cuối. */
+    async list(path, params) {
+      const p = { page_size: PAGE_SIZE, ...params };
+      const d = await this.get(path, p);
+      const last = Math.max(1, Math.ceil(d.total / d.page_size));
+      return d.page > last ? this.get(path, { ...p, page: last }) : d;
     },
     /* Trả về {token, user}. Mật khẩu không bao giờ có trong user */
     login(email, password) {

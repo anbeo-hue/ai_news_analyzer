@@ -153,7 +153,6 @@ trong `backend/README.md` (cần chạy `migrations/003_embedding.sql`, rồi `p
 
 Chưa làm:
 - Quên mật khẩu là chức năng giả lập (mã luôn là `123456`, mật khẩu thật không đổi).
-- Chưa có nút chuyển trang: các danh sách hiện tối đa 100 dòng đầu.
 
 ## Ghi chú
 - Giá trị enum lấy theo database: `role` user/admin · `users.status` active/blocked · `trust_level` high/medium/low · báo cáo pending/reviewing/resolved/rejected.

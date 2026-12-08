@@ -7,10 +7,12 @@
   A.Models.History = {
     dates,
     levels,
-    byUser: (limit) =>
-      A.Api.list("/api/history", limit ? { page_size: limit } : {}).then((d) =>
-        d.items.map((h) => ({ ...h, a: A.Models.Article.view(h.article) }))
-      ),
+    /* Một trang: {items, total, page, page_size}. params: {page, q (tìm theo tiêu đề), page_size} */
+    list: (params) =>
+      A.Api.list("/api/history", params).then((d) => ({
+        ...d,
+        items: d.items.map((h) => ({ ...h, a: A.Models.Article.view(h.article) })),
+      })),
     remove: (id) => A.Api.del("/api/history/" + id),
     dashboard: () => A.Api.get("/api/dashboard"),
   };

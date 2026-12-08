@@ -56,6 +56,15 @@
   A.Views.Layout = {
     mount(html) {
       $("#app").innerHTML = `<section class="page">${html}</section>`;
+      /* Vừa chuyển trang danh sách: focus và cuộn về vùng bảng, người dùng bàn phím khỏi Tab lại từ đầu trang */
+      const R = A.Router,
+        list = R.paged && $(".list-area");
+      R.paged = false;
+      if (list) {
+        list.tabIndex = -1;
+        list.focus({ preventScroll: true });
+        list.scrollIntoView({ block: "start" });
+      }
     },
 
     /* Menu theo vai trò: khách chỉ thấy Trang chủ; người dùng thấy các trang cá nhân; quản trị thấy Quản trị */

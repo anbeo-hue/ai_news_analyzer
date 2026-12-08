@@ -11,8 +11,9 @@
         cat: a.category || {},
         an: a.analysis || {},
       },
-    /* Trang chủ: bài có URL đã phân tích, mới nhất trước (không cần đăng nhập) */
-    list: () => Api().list("/api/articles").then((d) => d.items.map(M.view)),
+    /* Trang chủ: bài có URL đã phân tích, mới nhất trước (không cần đăng nhập).
+       shortcut: trang chủ chỉ hiện tin trong tuần nên lấy một lần 100 bài; quá 100 bài/tuần thì cần lọc ngày ở backend */
+    list: () => Api().list("/api/articles", { page_size: 100 }).then((d) => d.items.map(M.view)),
     /* Trang kết quả: bài + kết quả phân tích mới nhất + bài tương tự + đã lưu chưa */
     find: (id) =>
       Api()
@@ -23,10 +24,10 @@
           saved: d.bookmarked,
         })),
     /* Quản trị */
-    adminList: (q) =>
+    adminList: (q, page) =>
       Api()
-        .list("/api/admin/articles", q ? { q } : {})
-        .then((d) => ({ total: d.total, articles: d.items.map(M.view) })),
+        .list("/api/admin/articles", { q, page })
+        .then((d) => ({ ...d, items: d.items.map(M.view) })),
     remove: (id) => Api().del("/api/admin/articles/" + id),
   });
 })(window.App);

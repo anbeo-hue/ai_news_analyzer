@@ -396,6 +396,7 @@ label {
 /* Bảng */
 .tw {
   overflow-x: auto;
+  position: relative; /* nhãn .sr (position: absolute) trong <th> phải nằm trong vùng cuộn, không đẩy cả trang rộng ra */
 }
 table {
   width: 100%;

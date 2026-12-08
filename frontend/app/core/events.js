@@ -16,7 +16,9 @@
     init() {
       document.addEventListener("click", (e) => {
         const a = e.target.closest('a[href^="#"]');
-        if (a && a.getAttribute("href").length > 1) {
+        /* Ctrl/Cmd/Shift + click: để trình duyệt mở tab/cửa sổ mới như liên kết thường */
+        const plain = e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+        if (a && plain && a.getAttribute("href").length > 1) {
           e.preventDefault();
           A.Router.go(a.getAttribute("href").slice(1));
         }

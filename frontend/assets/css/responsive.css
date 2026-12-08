@@ -32,6 +32,10 @@
   .sb {
     position: static;
   }
+  /* 1fr không co nhỏ hơn nội dung (menu ngang, bảng): minmax(0, 1fr) để chúng tự cuộn trong khung, không đẩy cả trang rộng ra */
+  .adm {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .art-side {
     border-left: 0;
     padding-left: 0;
