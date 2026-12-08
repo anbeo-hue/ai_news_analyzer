@@ -1,7 +1,7 @@
 /* Gọi backend FastAPI (backend/). Mọi lỗi được đổi thành Error có thông báo tiếng Việt hiển thị được cho người dùng.
    Địa chỉ backend lấy từ App.config.apiBase (core/app.js). Backend cần bật trước: uvicorn app.main:app --port 8001 */
 (function (A) {
-  const TIMEOUT = 60000; /* phân tích bằng AI có thể mất vài giây, chờ tối đa 60 giây */
+  const TIMEOUT = 150000; /* backend chờ Gemini tối đa REQUEST_TIMEOUT giây cho mỗi bước (tải bài, phân tích, embedding), nên frontend chờ tối đa 150 giây */
 
   /* Backend báo lỗi dạng {detail:"..."} (lỗi nghiệp vụ) hoặc {detail:[{msg:"..."}]} (lỗi kiểm tra dữ liệu) */
   const detailText = (d) => {
